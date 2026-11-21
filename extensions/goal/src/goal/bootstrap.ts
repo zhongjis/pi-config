@@ -10,6 +10,7 @@ You MUST call get_goal before deciding whether to create_goal.
 You MUST use the actual agreed task, NEVER activation/control prose, as the objective.
 </critical>
 - You MUST preserve research-only, proposal-only, approval, and handoff boundaries.
+- You MUST end the objective at the first handoff point: the state that waits on another actor (review, release, CI, a user or orchestrator decision). Work after that point arrives as a new instruction and gets its own Goal.
 - Bare activation without a clear unfinished task in context? You MUST ask what task to pursue; NEVER invent one.
 - Matching active Goal? You MUST reuse it without creating another.
 - Any other unfinished Goal, including paused, blocked, or budget-limited? You MUST report the existing state; NEVER replace or resume it through this activation.

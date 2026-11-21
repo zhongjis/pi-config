@@ -29,7 +29,7 @@ Maintain thread-scoped goals, autonomous continuation, and usage accounting.
 - Fresh `/goal <objective>` identities MUST confirm with `Goal started` and the objective only, omitting duplicate status and zero usage. Inspection, completion, and same-identity objective-setting/resume MUST retain full usage and any existing budget; objective syntax does not set budgets.
 
 - Goal tools MUST remain undeclared in fresh sessions until accepted ULW or explicit `/goal` activation. Restored unfinished Goals retain policy-permitted `get_goal`/`update_goal`; activation entries MUST match the current session identity.
-- Goal owns the one-shot hidden ULW bootstrap: inspect first, use only the agreed task, preserve research/proposal scope, NEVER replace/resume unfinished Goals or infer budgets. Completed work requires a new task or explicit redo. Bootstrap context MUST expire after its run and NEVER replay from restored history.
+- Goal owns the one-shot hidden ULW bootstrap: inspect first, use only the agreed task, end the objective at the first handoff point, preserve research/proposal scope, NEVER replace/resume unfinished Goals or infer budgets. Completed work requires a new task or explicit redo. Bootstrap context MUST expire after its run and NEVER replay from restored history.
 - Goal always owns activation of its own tools per [Goal access](src/goal/access.ts), loaded under modes or standalone. Modes only gate permission over the activated set; they NEVER activate or deactivate Goal tools.
 
 ## Work Guidance
