@@ -1,6 +1,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { Check } from "typebox/value";
+import { resolveHerdrAppPaneName } from "../lib/herdr-app.mjs";
 import { detectPaneHost } from "../lib/pane-host.js";
 
 const SummaryOutput = Type.Object({ summary: Type.String({ minLength: 1 }), title: Type.String() });
@@ -34,15 +35,17 @@ export function parseHerdrSummary(text: string): { readonly summary: string; rea
 	return { summary: output.summary.trim(), title: output.title.trim().split(/[\s-]+/).filter(Boolean).slice(0, 4).join(" ") };
 }
 
-// Tab names are shared by every pane in a tab, so titles go on this terminal only (panda-focus `namer()` reads the label first).
-const SESSION_LABEL = "pi.session";
-
-/** Label this terminal `[w] <title>` (`[w]` tells people the name is agent-written); `false` when hc refused. */
-export async function labelPane(pi: Pick<ExtensionAPI, "exec">, context: PaneContext, title: string): Promise<boolean> {
+// Pane names keep agents in a shared tab distinct without changing the tab's name.
+/** Name this pane `[w] <title>` only when unnamed or agent-named; preserve person-set names. */
+export async function namePane(pi: Pick<ExtensionAPI, "exec">, context: PaneContext, title: string): Promise<boolean> {
 	if (!title) return false;
-	return (await pi.exec("hc", ["label", context.terminalId, `${SESSION_LABEL}=[w] ${title}`], { timeout: 3000 })).code === 0;
+	const pane = await resolveHerdrAppPaneName(pi.exec, context.terminalId);
+	if (!pane || (pane.name && !pane.name.startsWith("[w] "))) return false;
+	return (await pi.exec("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: pane.paneId, name: `[w] ${title}` })], { timeout: 3000 })).code === 0;
 }
 
-export async function clearPaneLabel(pi: Pick<ExtensionAPI, "exec">, context: PaneContext): Promise<void> {
-	await pi.exec("hc", ["label", context.terminalId, `${SESSION_LABEL}=`], { timeout: 3000 });
+export async function clearPaneName(pi: Pick<ExtensionAPI, "exec">, context: PaneContext): Promise<void> {
+	const pane = await resolveHerdrAppPaneName(pi.exec, context.terminalId);
+	if (!pane?.name?.startsWith("[w] ")) return;
+	await pi.exec("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: pane.paneId, name: "" })], { timeout: 3000 });
 }

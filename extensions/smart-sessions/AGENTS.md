@@ -1,6 +1,6 @@
 ## Purpose
 
-Maintain LLM-generated session names and per-pane `pi.session` labels.
+Maintain LLM-generated session summaries and herdr-app pane names.
 
 ## Ownership
 
@@ -8,8 +8,8 @@ Maintain LLM-generated session names and per-pane `pi.session` labels.
 
 ## Local Contracts
 
-- [smart-sessions](herdr.ts) MUST generate host titles separately within the existing summary call and preserve Pi summaries, without startup renames, additional model calls, or title persistence. Write the title only as the exact HC terminal’s `pi.session=[w] <title>` label; never rename herdr-app tabs, which panes share.
-- On `session_shutdown` for any reason except `reload`, clear the label this process wrote.
+- [smart-sessions](herdr.ts) MUST generate host titles separately within the existing summary call and preserve Pi summaries, without startup renames, additional model calls, or title persistence. Write `[w] <title>` only to the pane matching the exact HC terminal, and only when its live name is empty or starts with `[w] `; never overwrite person-set names or rename shared tabs. If herdr-app is unavailable, skip the host title without falling back to terminal labels.
+- On `session_shutdown` for any reason except `reload`, re-read the pane name and clear it only if this process named it and it still starts with `[w] `.
 - An `agent_end` inside the debounce window schedules one trailing summary at the window's end, so the final turn is always named; the next `agent_end` or `session_shutdown` cancels it.
 
 ## Work Guidance

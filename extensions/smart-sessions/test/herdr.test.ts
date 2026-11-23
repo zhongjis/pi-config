@@ -28,8 +28,18 @@ describe("separate host title output", () => {
 	});
 });
 
-function app() {
-	return { exec: vi.fn<ExtensionAPI["exec"]>(async () => ({ code: 0, stderr: "", killed: false, truncated: false, stdout: "" })) };
+function app(initialName?: string) {
+	let name = initialName;
+	return { exec: vi.fn<ExtensionAPI["exec"]>(async (command, args) => {
+		if (command === "herdr-app") {
+			const request: unknown = JSON.parse(args[2]);
+			if (request && typeof request === "object" && "name" in request && typeof request.name === "string") name = request.name;
+		}
+		const stdout = command === "sh" ? JSON.stringify({ result: { value: { spaces: [{ tabs: [{ root: {
+			children: [{ type: "block", id: "p-current", content: { terminal: "t-current" }, title: name }],
+		} }] }] } } }) : '{"ok":true}';
+		return { code: 0, stderr: "", killed: false, truncated: false, stdout };
+	}) };
 }
 
 async function surface(exec = app().exec) {
@@ -59,7 +69,7 @@ describe("mocked lifecycle surface", () => {
 	it("updates app and Pi separately in one existing call, retaining debounce", async () => {
 		const { mock, ctx, exec, streamSimple, setSessionName } = await surface();
 		expect(setSessionName).toHaveBeenCalledWith(summary);
-		expect(exec.mock.calls.map(call => [call[0], call[1]])).toEqual([["hc", ["label", "t-current", "pi.session=[w] railway issue"]]]);
+		expect(exec).toHaveBeenLastCalledWith("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: "p-current", name: "[w] railway issue" })], { timeout: 3000 });
 		await mock.fireLifecycle("agent_end", {}, ctx);
 		expect(streamSimple).toHaveBeenCalledTimes(1);
 	});
@@ -99,20 +109,26 @@ describe("mocked lifecycle surface", () => {
 	});
 });
 
-describe("pane label cleanup on shutdown", () => {
-	it.each(["quit", "new", "resume", "fork"])("clears its own label on %s", async (reason) => {
+describe("pane name cleanup on shutdown", () => {
+	it.each(["quit", "new", "resume", "fork"])("clears its own name on %s", async (reason) => {
 		const { mock, exec } = await surface();
 		await mock.fireLifecycle("session_shutdown", { reason });
-		expect(exec).toHaveBeenLastCalledWith("hc", ["label", "t-current", "pi.session="], expect.any(Object));
-		expect(exec.mock.calls.some(call => call[0] === "herdr-app")).toBe(false);
+		expect(exec).toHaveBeenLastCalledWith("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: "p-current", name: "" })], { timeout: 3000 });
 	});
-	it("keeps the label across reload", async () => {
+	it("leaves a person-named pane untouched throughout the session", async () => {
+		const { mock, exec } = await surface(app("personal workspace").exec);
+		const calls = exec.mock.calls.length;
+		await mock.fireLifecycle("session_shutdown", { reason: "quit" });
+		expect(exec).toHaveBeenCalledTimes(calls);
+		expect(exec.mock.calls.every(call => call[0] === "sh")).toBe(true);
+	});
+	it("keeps the name across reload", async () => {
 		const { mock, exec } = await surface();
 		const calls = exec.mock.calls.length;
 		await mock.fireLifecycle("session_shutdown", { reason: "reload" });
 		expect(exec).toHaveBeenCalledTimes(calls);
 	});
-	it("never touches the host when it never labeled", async () => {
+	it("never touches the host when it never named", async () => {
 		const { exec } = app();
 		const mock = createMockPi();
 		Reflect.apply(sessionSummaryExtension, undefined, [{ ...mock.pi, exec }]);

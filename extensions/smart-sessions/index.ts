@@ -5,7 +5,7 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { ThinkingLevel } from "../lib/thinking-level.js";
 import { resolveToolModelCandidates } from "../lib/tool-models.js";
 import { isTui, registerTuiCommand } from "../lib/mode.js";
-import { clearPaneLabel, getPaneContext, HERDR_OUTPUT_INSTRUCTIONS, labelPane, type PaneContext, parseHerdrSummary } from "./herdr.js";
+import { clearPaneName, getPaneContext, HERDR_OUTPUT_INSTRUCTIONS, namePane, type PaneContext, parseHerdrSummary } from "./herdr.js";
 
 // -- Configuration --------------------------------------------------------
 
@@ -157,7 +157,7 @@ export default function sessionSummaryExtension(pi: ExtensionAPI) {
 	let lastError = "";            // last error (code only)
 	let latestCtx: ExtensionContext | undefined; // most recent ctx for widget updates
 	let summaryAbort: AbortController | undefined; // aborts the in-flight summary on shutdown
-	let labeledPane: PaneContext | undefined; // terminal this process labeled; cleared on shutdown
+	let namedPane: PaneContext | undefined; // pane this process named; cleared on shutdown
 	let trailingSummary: ReturnType<typeof setTimeout> | undefined; // names a debounced final turn
 
 	// -- Persist + session name helpers -----------------------------------
@@ -410,7 +410,7 @@ export default function sessionSummaryExtension(pi: ExtensionAPI) {
 					lastError = "";
 					// Update session name so it shows in /resume
 					pi.setSessionName(lastSummary);
-					if (herdr && herdrSummary && !signal.aborted && await labelPane(pi, herdr, herdrSummary.title)) labeledPane = herdr;
+					if (herdr && herdrSummary && !signal.aborted && await namePane(pi, herdr, herdrSummary.title)) namedPane = herdr;
 					// Verbose notification (guard: ctx may be stale after session replacement/reload)
 					if (config.verbose && changed) {
 						try {
@@ -556,10 +556,10 @@ export default function sessionSummaryExtension(pi: ExtensionAPI) {
 		summaryAbort?.abort();
 		summaryAbort = undefined;
 		// Reload keeps the same conversation, so its title stays accurate.
-		if (event.reason === "reload" || !labeledPane) return;
-		const labeled = labeledPane;
-		labeledPane = undefined;
-		await clearPaneLabel(pi, labeled);
+		if (event.reason === "reload" || !namedPane) return;
+		const named = namedPane;
+		namedPane = undefined;
+		await clearPaneName(pi, named);
 	});
 
 

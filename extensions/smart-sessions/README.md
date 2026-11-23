@@ -14,9 +14,9 @@ Maintains an LLM-generated one-line session summary as the session name, so acti
 
 Inside herdr-app, the existing summary request also generates a separate meaningful title; the Pi session summary stays independent. Titles use `[w] ` followed by at most four words, counting whitespace and hyphens as separators.
 
-Each session labels its own HC terminal `pi.session=[w] <title>`, which Focus cards and other name-aware mods show per pane, so agents sharing a tab stay distinct. Tab names are never changed. When the session ends (quit, `/new`, `/resume`, `/fork`; not `/reload`), the label is cleared; a label left by a hard kill stays until the terminal's next session overwrites it.
+Each session names its own herdr-app pane `[w] <title>`, so agents sharing a tab stay distinct. Person-set pane names are left untouched, and tab names are never changed. When the session ends (quit, `/new`, `/resume`, `/fork`; not `/reload`), a name this process wrote is cleared only if it still starts with `[w] `. A name left by a hard kill can be replaced by the pane's next session.
 
-Updates follow the existing summary timing and debounce, not startup. [herdr.ts](herdr.ts) uses [shared host selection](../lib/pane-host.ts) and labels `$HC_TERMINAL_ID` only; [index.ts](index.ts) owns the shared summary request. Outside supported hosts, summaries follow the plain one-line path.
+Updates follow the existing summary timing and debounce, not startup. [herdr.ts](herdr.ts) uses [shared host selection](../lib/pane-host.ts) and resolves the pane matching `$HC_TERMINAL_ID`; [index.ts](index.ts) owns the shared summary request. Without herdr-app, the pane title is skipped without a terminal-label fallback. Outside supported hosts, summaries follow the plain one-line path.
 
 ## Entry Points
 

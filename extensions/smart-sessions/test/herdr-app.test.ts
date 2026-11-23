@@ -1,6 +1,6 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clearPaneLabel, getPaneContext, labelPane } from "../herdr.js";
+import { clearPaneName, getPaneContext, namePane } from "../herdr.js";
 import { parseHerdrAppPanes } from "../../lib/herdr-app.mjs";
 
 beforeEach(() => {
@@ -30,24 +30,56 @@ describe("herdr-app layout parsing", () => {
   });
 });
 
-describe("per-pane session label", () => {
+const document = (name?: string, terminal = "t-current") => JSON.stringify({ result: { value: { spaces: [{ tabs: [{ root: {
+  children: [{ type: "block", id: "p-current", content: { terminal }, title: name }],
+} }] }] } } });
+const result = (stdout: string, code = 0) => ({ code, stdout, stderr: "", killed: false, truncated: false });
+const context = { host: "herdr-app" as const, terminalId: "t-current" };
+
+describe("per-pane session name", () => {
   it("targets the current HC terminal inside herdr-app", () => {
-    expect(getPaneContext()).toEqual({ host: "herdr-app", terminalId: "t-current" });
+    expect(getPaneContext()).toEqual(context);
   });
-  const context = { host: "herdr-app" as const, terminalId: "t-current" };
-  it("labels only its own terminal and never renames the tab", async () => {
-    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValue({ code: 0, stdout: "", stderr: "", killed: false, truncated: false });
-    expect(await labelPane({ exec }, context, "fix deployment")).toBe(true);
-    await clearPaneLabel({ exec }, context);
-    expect(exec.mock.calls.map(call => [call[0], call[1]])).toEqual([
-      ["hc", ["label", "t-current", "pi.session=[w] fix deployment"]],
-      ["hc", ["label", "t-current", "pi.session="]],
-    ]);
+  it.each([undefined, "", "[w] old title"])("names its own unnamed or agent-named pane %j", async (name) => {
+    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValueOnce(result(document(name))).mockResolvedValue(result('{"ok":true}'));
+    expect(await namePane({ exec }, context, "fix deployment")).toBe(true);
+    expect(exec).toHaveBeenLastCalledWith("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: "p-current", name: "[w] fix deployment" })], { timeout: 3000 });
   });
-  it("reports a refused label and skips an empty title", async () => {
-    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValue({ code: 1, stdout: "", stderr: "no such terminal", killed: false, truncated: false });
-    expect(await labelPane({ exec }, context, "fix deployment")).toBe(false);
-    expect(await labelPane({ exec }, context, "")).toBe(false);
-    expect(exec).toHaveBeenCalledTimes(1);
+  it("clears an agent-written pane name with an explicit empty JSON name", async () => {
+    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValueOnce(result(document("[w] fix deployment"))).mockResolvedValue(result('{"ok":true}'));
+    await clearPaneName({ exec }, context);
+    expect(exec).toHaveBeenLastCalledWith("herdr-app", ["do", "pane.rename", JSON.stringify({ pane: "p-current", name: "" })], { timeout: 3000 });
+  });
+  it.each(["personal name", "[w]", "[o] orchestrating"])("never renames or clears a person-set name %j", async (name) => {
+    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValue(result(document(name)));
+    expect(await namePane({ exec }, context, "fix deployment")).toBe(false);
+    await clearPaneName({ exec }, context);
+    expect(exec.mock.calls.every(call => call[0] === "sh")).toBe(true);
+  });
+  it("re-reads ownership before clearing after someone renames the pane", async () => {
+    const exec = vi.fn<ExtensionAPI["exec"]>()
+      .mockResolvedValueOnce(result(document()))
+      .mockResolvedValueOnce(result('{"ok":true}'))
+      .mockResolvedValueOnce(result(document("person took over")));
+    await namePane({ exec }, context, "fix deployment");
+    await clearPaneName({ exec }, context);
+    expect(exec.mock.calls.filter(call => call[0] === "herdr-app")).toHaveLength(1);
+  });
+  it("skips an empty title without reading the host", async () => {
+    const exec = vi.fn<ExtensionAPI["exec"]>();
+    expect(await namePane({ exec }, context, "")).toBe(false);
+    expect(exec).not.toHaveBeenCalled();
+  });
+  it.each([document(undefined, "t-other"), "not json"])("skips naming and clearing an unresolved pane %s", async (stdout) => {
+    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValue(result(stdout));
+    expect(await namePane({ exec }, context, "fix deployment")).toBe(false);
+    await clearPaneName({ exec }, context);
+    expect(exec.mock.calls.every(call => call[0] === "sh")).toBe(true);
+  });
+  it.each([1, 127])("reports an unavailable or refused rename (%i) without another host command", async (code) => {
+    const exec = vi.fn<ExtensionAPI["exec"]>().mockResolvedValueOnce(result(document())).mockResolvedValue(result("", code));
+    expect(await namePane({ exec }, context, "fix deployment")).toBe(false);
+    expect(exec).toHaveBeenCalledTimes(2);
+    expect(exec).toHaveBeenLastCalledWith("herdr-app", expect.any(Array), { timeout: 3000 });
   });
 });

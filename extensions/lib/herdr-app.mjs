@@ -32,6 +32,33 @@ export async function resolveHerdrAppTerminal(exec, terminalId) {
   return matches?.length === 1 ? matches[0] : undefined;
 }
 
+export async function resolveHerdrAppPaneName(exec, terminalId) {
+  // ponytail: read herdr-app's own document because `herdr-app ls` omits pane names; use ls once it exposes them.
+  const request = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "doc.get", params: { name: "herdr-app" } });
+  const result = await exec("sh", ["-c", 'printf "%s\\n" "$1" | hc connect', "sh", request], { timeout: 3000 });
+  if (result.code !== 0) return undefined;
+  let response;
+  try {
+    response = JSON.parse(result.stdout);
+  } catch (error) {
+    if (error instanceof SyntaxError) return undefined;
+    throw error;
+  }
+  if (!Array.isArray(response?.result?.value?.spaces)) return undefined;
+  const pending = [...response.result.value.spaces];
+  const matches = [];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || typeof node !== "object") continue;
+    if (node.type === "block" && node.content?.terminal === terminalId) {
+      if (typeof node.id !== "string" || !node.id || (node.title !== undefined && typeof node.title !== "string")) return undefined;
+      matches.push({ paneId: node.id, name: node.title });
+    }
+    pending.push(...Object.values(node));
+  }
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function parseHerdrAppSplit(stdout) {
   let result;
   try {
