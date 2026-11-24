@@ -359,7 +359,6 @@ export default function sessionSummaryExtension(pi: ExtensionAPI) {
 		}, {
 			maxTokens: config.maxTokens,
 			reasoning: resolved.thinkingLevel === "off" ? undefined : resolved.thinkingLevel,
-			sessionId: ctx.sessionManager.getSessionId(),
 			signal: summaryAbort.signal,
 		}).result()
 			.then(async (response) => {

@@ -121,15 +121,16 @@ describe("smart-sessions model selection", () => {
 		expect(mockedResult).toHaveBeenCalledTimes(1);
 	});
 
-	it("sends the summary through modelRegistry.streamSimple without caller auth", async () => {
+	it("sends the summary without caller auth or the foreground session ID", async () => {
 		const model = { id: "claude-haiku-4-5", name: "Claude Haiku 4.5", provider: "anthropic" };
 		const { ctx } = await runSummary([model]);
 		expect(ctx.modelRegistry.streamSimple).toHaveBeenCalledWith(
 			expect.objectContaining({ id: model.id, provider: model.provider }),
 			expect.any(Object),
-			expect.objectContaining({ maxTokens: 300, sessionId: "mock-session-id" }),
+			expect.objectContaining({ maxTokens: 300 }),
 		);
 		const options = ctx.modelRegistry.streamSimple.mock.calls[0]?.[2];
+		expect(options?.sessionId).not.toBe(ctx.sessionManager.getSessionId());
 		expect(options).not.toHaveProperty("apiKey");
 		expect(options).not.toHaveProperty("headers");
 	});
