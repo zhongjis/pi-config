@@ -28,10 +28,6 @@ Takes `taskId` and returns full task details including owner, dependencies, and 
 
 Shows running, ready, blocked, and completed counts. Running and ready work appear before blocked and completed work when space is limited.
 
-## Finish nudges
-
-When Pi settles idle after a clean run, a hidden follow-up may remind the agent to finish unresolved local tasks it created or updated in the current user episode. Nudges are bounded, never mutate tasks, and yield to Goal, child agents, pending user or mode actions, and running processes. [src/lifecycle/finish-continuation.ts](src/lifecycle/finish-continuation.ts) defines eligibility and limits.
-
 ## Commands
 
 `/tasks` — interactive menu: view tasks, create task, clear tasks, settings.
