@@ -74,7 +74,12 @@ async function capture() {
 	};
 	await handler("session_start")({ type: "session_start" }, ctx);
 	await handler("before_agent_start")({ messageType: "user", prompt: "", systemPromptOptions: { sections: {} } }, ctx);
-	handler("tool_result")({ toolName: "read", input: {}, content: [{ type: "text", text: "A tool output with enough durable details." }] }, ctx);
+	handler("session_before_compact")({
+		preparation: {
+			messagesToSummarize: [{ role: "assistant", content: [{ type: "text", text: "A compacted assistant summary with enough durable details to extract." }] }],
+			turnPrefixMessages: [],
+		},
+	}, ctx);
 	await handler("session_shutdown")({ type: "session_shutdown" }, ctx);
 }
 

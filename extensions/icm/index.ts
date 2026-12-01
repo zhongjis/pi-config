@@ -4,38 +4,28 @@ import { basename, delimiter, dirname, join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createLogger, initDebugFromEnv } from "../lib/logger.js";
 import { resolveToolModelCandidates } from "../lib/tool-models.js";
-import { type DaemonStore, nativeExtractEvery, selectDaemon, storeDaemon } from "./daemon.js";
+import { type DaemonStore, nativeExtractEnabled, selectDaemon, storeDaemon } from "./daemon.js";
 
-// Bound on the calls a turn waits for (`icm hook start` / `icm hook prompt`, ~40 ms when healthy).
+// Bound on the calls a turn waits for (`icm --no-embeddings hook start/prompt`, ~40 ms when healthy).
 const HOOK_TIMEOUT_MS = 2000;
 // Enqueue runs off the turn path; it only writes a queue row and never loads the embedding model.
 const ENQUEUE_TIMEOUT_MS = 10_000;
-// Mirrors rtk-ai/icm plugins/opencode-icm.ts: capture one tool output per EXTRACT_EVERY calls, and
-// drain the queue (one fastembed model load) once per DRAIN_EVERY enqueues. Native mode uses icm's
-// own `[extraction] extract_every` instead, the cadence its Claude Code hook samples at.
-const EXTRACT_EVERY = 10;
-const DRAIN_EVERY = 10;
-const NOISE_TOOLS = new Set(["edit", "write"]);
-// Native extraction: Pi's model stands in for icm's summarizer, which has no Pi provider.
+// Native compaction extraction: Pi's model stands in for icm's summarizer, which has no Pi provider.
 const EXTRACT_TOOL_KEY = "icm.extract";
 const EXTRACT_TIMEOUT_MS = 60_000;
-// `icm store` loads the embedding model per call.
+// `icm store` loads the embedding model per call when no daemon is configured.
 const STORE_TIMEOUT_MS = 30_000;
 
 interface SessionState {
 	icm: string;
 	sessionId: string;
 	wakeUp: Promise<string>;
-	/** Pi extracts natively when icm's summarizer is `auto`; otherwise icm's queue does. */
+	/** Pi extracts natively on compaction when icm's summarizer is `auto`; otherwise icm's queue does. */
 	native: Promise<boolean>;
 	daemon?: DaemonStore;
-	/** Tool outputs per capture: EXTRACT_EVERY, or icm's `extract_every` once native mode is confirmed. */
-	extractEvery: number;
-	/** Tail of the capture chain, including native config resolution; drained at shutdown. */
+	/** Tail of the compaction capture chain, including native config resolution; drained at shutdown. */
 	extracting: Promise<void>;
 	project?: Promise<string>;
-	toolCalls: number;
-	enqueues: number;
 }
 
 function isExecutable(path: string): boolean {
@@ -77,7 +67,7 @@ function debug(ctx: ExtensionContext, event: string, error: unknown): void {
 }
 
 // ponytail: mirrors icm-core project.rs project_from_path (origin repo name, then main worktree
-// dir, then cwd basename) so queued facts land under the project `icm hook prompt` filters on.
+// dir, then cwd basename) so stored facts land under the project `icm hook prompt` filters on.
 // Replace with an icm CLI call if icm ever exposes project detection.
 async function resolveProject(cwd: string): Promise<string> {
 	const git = (args: string[]) => run("git", ["-C", cwd, ...args], cwd, "", HOOK_TIMEOUT_MS).catch(() => "");
@@ -155,27 +145,24 @@ async function extractNative(state: SessionState, ctx: ExtensionContext, capture
 	}
 }
 
-/** Hand captured text to Pi's model (native, one capture at a time) or icm's queue, off the turn path. */
-function capture(state: SessionState, ctx: ExtensionContext, captured: { readonly source: string; readonly text: string; readonly drain: boolean }): void {
-	// Track the whole capture synchronously, even while native config is unresolved.
+/** Hand captured compaction text to Pi's model (native, one capture at a time) or icm's queue. */
+function capture(state: SessionState, ctx: ExtensionContext, captured: { readonly source: string; readonly text: string }): void {
 	state.extracting = state.extracting
 		.then(() => state.native)
 		.then((native) => {
-			if (!native) return enqueue(state, ctx, captured.text, captured.drain);
-			// Serial: finish storing each capture before starting the next.
+			if (!native) return enqueue(state, ctx, captured.text);
 			return extractNative(state, ctx, captured);
 		})
 		.catch((error) => debug(ctx, "capture failed", error));
 }
 
-/** Queue text for extraction without blocking the caller; optionally drain the queue detached. */
-function enqueue(state: SessionState, ctx: ExtensionContext, text: string, drain: boolean): void {
+/** Queue text for extraction without blocking the caller and drain detached. */
+function enqueue(state: SessionState, ctx: ExtensionContext, text: string): void {
 	const cwd = ctx.cwd;
 	state.project ??= resolveProject(cwd);
 	void state.project
 		.then((project) => run(state.icm, ["extract", "--enqueue", "-p", project], cwd, text, ENQUEUE_TIMEOUT_MS))
 		.then(() => {
-			if (!drain) return;
 			const child = spawn(state.icm, ["extract-pending", "--limit", "30"], { cwd, detached: true, stdio: "ignore" });
 			child.on("error", (error) => debug(ctx, "drain failed", error));
 			child.unref();
@@ -190,7 +177,7 @@ function textOf(content: readonly { type: string; text?: string }[]): string {
 		.join("\n");
 }
 
-/** Automatic icm memory lifecycle: wake-up pack, per-prompt recall, and background extraction. */
+/** Automatic icm memory lifecycle: fast read-only wake-up, per-prompt recall, and compaction capture. */
 export default function icmExtension(pi: ExtensionAPI): void {
 	initDebugFromEnv();
 	let state: SessionState | undefined;
@@ -201,7 +188,7 @@ export default function icmExtension(pi: ExtensionAPI): void {
 		if (!icm) return;
 		const sessionId = ctx.sessionManager.getSessionId();
 		const payload = JSON.stringify({ hook_event_name: "SessionStart", session_id: sessionId, cwd: ctx.cwd });
-		const wakeUp = run(icm, ["hook", "start"], ctx.cwd, payload, HOOK_TIMEOUT_MS).catch((error) => {
+		const wakeUp = run(icm, ["--no-embeddings", "hook", "start"], ctx.cwd, payload, HOOK_TIMEOUT_MS).catch((error) => {
 			debug(ctx, "wake-up failed", error);
 			return "";
 		});
@@ -210,22 +197,18 @@ export default function icmExtension(pi: ExtensionAPI): void {
 			sessionId,
 			wakeUp,
 			native: Promise.resolve(false),
-			extractEvery: EXTRACT_EVERY,
 			extracting: Promise.resolve(),
-			toolCalls: 0,
-			enqueues: 0,
 		};
 		next.native = run(icm, ["config"], ctx.cwd, "", HOOK_TIMEOUT_MS)
 			.then(async (config) => {
-				const every = nativeExtractEvery(config);
-				if (every !== undefined) {
-					next.extractEvery = every;
+				const enabled = nativeExtractEnabled(config);
+				if (enabled) {
 					next.daemon = await selectDaemon(config, ctx.cwd).catch(() => {
 						debug(ctx, "daemon route unavailable", "using CLI storage");
 						return undefined;
 					});
 				}
-				return every !== undefined;
+				return enabled;
 			})
 			.catch((error) => {
 				debug(ctx, "config check failed", error);
@@ -237,7 +220,6 @@ export default function icmExtension(pi: ExtensionAPI): void {
 	pi.on("before_agent_start", async (event, ctx) => {
 		const current = state;
 		if (!current) return;
-		// Native mode also settles the capture cadence; both icm calls ran in parallel since session start.
 		const [wakeUp] = await Promise.all([current.wakeUp, current.native]);
 		if (wakeUp) event.systemPromptOptions.sections.icm = wakeUp;
 		if (event.messageType !== "user" || !event.prompt.trim()) return;
@@ -248,30 +230,12 @@ export default function icmExtension(pi: ExtensionAPI): void {
 			cwd: ctx.cwd,
 			prompt: event.prompt,
 		});
-		const recalled = await run(current.icm, ["hook", "prompt"], ctx.cwd, payload, HOOK_TIMEOUT_MS).catch((error) => {
+		const recalled = await run(current.icm, ["--no-embeddings", "hook", "prompt"], ctx.cwd, payload, HOOK_TIMEOUT_MS).catch((error) => {
 			debug(ctx, "prompt recall failed", error);
 			return "";
 		});
 		if (!recalled) return;
 		return { message: { customType: "icm-recall", content: recalled, display: false } };
-	});
-
-	pi.on("tool_result", (event, ctx) => {
-		if (!state || NOISE_TOOLS.has(event.toolName) || event.toolName.startsWith("icm")) return;
-		// The agent reads and writes memory through the icm CLI; re-extracting that output loops.
-		if (event.toolName === "bash" && /^\s*icm\b/.test(String(event.input.command ?? ""))) return;
-
-		state.toolCalls++;
-		if (state.toolCalls < state.extractEvery) return;
-		state.toolCalls = 0;
-
-		const output = textOf(event.content);
-		if (output.length < 20) return;
-		state.enqueues++;
-		const drain = state.enqueues >= DRAIN_EVERY;
-		if (drain) state.enqueues = 0;
-		// Keep the tail, as icm's post hook does: test, build and error results land at the end.
-		capture(state, ctx, { source: event.toolName, text: output.slice(-8000), drain });
 	});
 
 	pi.on("session_before_compact", (event, ctx) => {
@@ -284,14 +248,12 @@ export default function icmExtension(pi: ExtensionAPI): void {
 			.join("\n")
 			.slice(-4000);
 		if (text.length < 50) return;
-		// Compaction is a natural flush point: capture the conversation slice (and drain icm's queue when not native).
-		state.enqueues = 0;
-		capture(state, ctx, { source: "compaction", text, drain: true });
+		capture(state, ctx, { source: "compaction", text });
 	});
 
 	pi.on("session_shutdown", async () => {
 		if (!state) return;
-		// Startup probes and captures spawn icm children that write its store; settle them before exit.
+		// Startup probes and compaction captures spawn icm children that write its store; settle them before exit.
 		await Promise.all([state.wakeUp, state.native, state.extracting]);
 	});
 }

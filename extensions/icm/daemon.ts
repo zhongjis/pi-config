@@ -68,16 +68,15 @@ export function storeDaemon(route: DaemonStore, fact: { readonly topic: string; 
 }
 
 /**
- * Native cadence from `icm config`: its `[extraction] extract_every` when extraction is enabled and
- * `[extraction.summarizer] provider = auto`, else undefined (icm's queue extracts).
+ * Whether `icm config` enables native extraction (`[extraction] enabled = true` and
+ * `[extraction.summarizer] provider = auto`); otherwise icm's queue extracts on compaction.
  * ponytail: line-scans icm's printed config (no TOML dependency installed); replace with a
  * machine-readable icm config query if icm ever exposes one.
  */
-export function nativeExtractEvery(config: string): number | undefined {
+export function nativeExtractEnabled(config: string): boolean {
 	let section = "";
 	let enabled = false;
 	let provider = "";
-	let every = Number.NaN;
 	for (const raw of config.split("\n")) {
 		const line = raw.trim();
 		const header = /^\[(.+)\]$/.exec(line);
@@ -87,10 +86,7 @@ export function nativeExtractEvery(config: string): number | undefined {
 		}
 		const [key, value] = line.split(/\s*=\s*/, 2);
 		if (section === "extraction" && key === "enabled") enabled = value === "true";
-		if (section === "extraction" && key === "extract_every") every = Number(value);
 		if (section === "extraction.summarizer" && key === "provider") provider = value.replace(/^"|"$/g, "");
 	}
-	if (!enabled || provider !== "auto") return undefined;
-	// icm config prints extract_every with its default applied; 3 is that default if a build omits it.
-	return Number.isInteger(every) && every > 0 ? every : 3;
+	return enabled && provider === "auto";
 }
