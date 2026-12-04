@@ -1,7 +1,7 @@
 ---
 display_name: Wen Chang 文昌
 description: Read-only external research across issue trackers, team chat, documentation and APIs via web tools, and GitHub, returning authoritative opened-source evidence; local code search goes to Chengfeng.
-model: github-copilot/gpt-6-luna:low,cliproxyapi/gpt-6-luna:low:fast,opencode-go/qwen3.7-plus,llama-swap/granite4.1:8b
+model: github-copilot/gpt-6-luna,cliproxyapi/gpt-6-luna:low:fast,opencode-go/qwen3.7-plus,llama-swap/granite4.1:8b
 prompt_mode: system_instructions
 smart_guard: bash-read-only-v1
 discover_skills: false
