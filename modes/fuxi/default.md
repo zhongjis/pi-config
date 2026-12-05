@@ -8,7 +8,7 @@ tools: |
   -@builtin, +read, +bash, +edit, +write, -tool_search,
   -agent_graph, -resolve_agent_graph_gate, -@pi-interactive-shell,
   -@pi-intercom, -@pi-web-access, -@pi-autoresearch, -@imagegen,
-  -mcp__*, +mcp__context7__*, +mcp__nixos__*, +mcp__linear_readonly__*,
+  -mcp__*, +mcp__context7__*, +mcp__linear_readonly__*,
   +mcp__shadcn__get_project_registries,
   +mcp__shadcn__list_items_in_registries,
   +mcp__shadcn__search_items_in_registries,

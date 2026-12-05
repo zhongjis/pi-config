@@ -12,7 +12,7 @@ extensions: |
 tools: |
   +@all,
   -@builtin, +read, +bash,
-  -mcp__*, +mcp__context7__*, +mcp__nixos__*, +mcp__linear_readonly__*,
+  -mcp__*, +mcp__context7__*, +mcp__linear_readonly__*,
   +mcp__adobe_builder_gateway__slack_search_messages_*,
   +mcp__adobe_builder_gateway__slack_get_channel_history_*,
   +mcp__adobe_builder_gateway__slack_get_thread_replies_*,
