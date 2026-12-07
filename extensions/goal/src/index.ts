@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
-import type { AgentToolResult, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { createHash, randomUUID } from "node:crypto";
+import type { AgentToolResult, CustomMessage, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import { parseGoalCommand } from "./goal/command.js";
@@ -35,11 +35,23 @@ type AgentGoalAccounting = {
 	goalId: string;
 	measuredFromMilliseconds: number;
 };
+type GoalContinuationDetails = {
+	readonly goalId: string;
+	readonly amendmentVersion: number;
+};
+type TransientContinuationAnchor = {
+	readonly goalId: string;
+	readonly amendmentVersion: number;
+	readonly insertIndex: number;
+	readonly prevHash: string | null;
+	readonly message: CustomMessage<GoalContinuationDetails>;
+};
 
 export default function (pi: ExtensionAPI): void {
 	let activeCtx: ExtensionContext | undefined;
 	let pendingBootstrap: string | undefined;
 	let bootstrapId: string | undefined;
+	let transientContinuation: TransientContinuationAnchor | undefined;
 	const unsubscribeActivation = pi.events.on("ulw:activated", (event: unknown) => {
 		if (!activeCtx || !isRecord(event) || typeof event.sessionId !== "string" || event.sessionId !== activeCtx.sessionManager.getSessionId()) return;
 		pi.appendEntry(GOAL_ACCESS_ENTRY, { sessionId: event.sessionId });
@@ -59,6 +71,7 @@ export default function (pi: ExtensionAPI): void {
 		const pending = pendingBootstrap;
 		pendingBootstrap = undefined;
 		bootstrapId = undefined;
+		transientContinuation = undefined;
 		await refreshToolAccess(ctx);
 		if (pending !== undefined && pending === ctx.sessionManager.getSessionId()) {
 			bootstrapId = randomUUID();
@@ -70,6 +83,7 @@ export default function (pi: ExtensionAPI): void {
 		resumedInput = undefined;
 		pendingBootstrap = undefined;
 		bootstrapId = undefined;
+		transientContinuation = undefined;
 	});
 
 	let agentTurnInProgress = false;
@@ -421,6 +435,7 @@ export default function (pi: ExtensionAPI): void {
 		terminalBgTasks.clear();
 		pendingBootstrap = undefined;
 		bootstrapId = undefined;
+		transientContinuation = undefined;
 		await refreshToolAccess(ctx);
 		admission.invalidate();
 		removeAbortListener?.();
@@ -549,10 +564,12 @@ export default function (pi: ExtensionAPI): void {
 					: goal?.status === "budgetLimited" && message.customType === GOAL_BUDGET_LIMIT_MESSAGE_TYPE)
 			);
 		});
-		if (
-			goal?.status === "active" &&
-			!messages.some((message) => message.role === "custom" && message.customType === GOAL_CONTINUATION_MESSAGE_TYPE)
-		) {
+		const amendmentVersion = goal?.amendments?.length ?? 0;
+		const hasCurrentContinuation = messages.some(
+			(message) => message.role === "custom" && message.customType === GOAL_CONTINUATION_MESSAGE_TYPE,
+		);
+		let staleSourceMessage: CustomMessage | undefined;
+		if (goal?.status === "active" && !hasCurrentContinuation) {
 			for (const message of event.messages) {
 				if (
 					message.role !== "custom" ||
@@ -562,34 +579,56 @@ export default function (pi: ExtensionAPI): void {
 				)
 					continue;
 				const version = message.details.amendmentVersion ?? 0;
-				if (typeof version !== "number" || version >= (goal.amendments?.length ?? 0)) continue;
-				messages.push({
-					...message,
-					content: buildContinuationPrompt(goal),
-					details: { goalId: goal.id, amendmentVersion: goal.amendments?.length ?? 0 },
-				});
+				if (typeof version !== "number" || version >= amendmentVersion) continue;
+				staleSourceMessage = message;
 				break;
 			}
 		}
-		if (goal && run?.goalId === goal.id && run.generation === admission.generation) {
-			const amendmentVersion = goal.amendments?.length ?? 0;
-			// A model-created Goal may have no earlier hidden continuation to refresh.
-			if (
-				goal.status === "active" &&
-				amendmentVersion > 0 &&
-				!messages.some((message) => message.role === "custom" && message.customType === GOAL_CONTINUATION_MESSAGE_TYPE)
-			) {
-				messages.push({
-					role: "custom",
-					customType: GOAL_CONTINUATION_MESSAGE_TYPE,
-					content: buildContinuationPrompt(goal),
-					display: false,
-					timestamp: Date.now(),
-					details: { goalId: goal.id, amendmentVersion },
-				});
+		const matchingRun = goal && run?.goalId === goal.id && run.generation === admission.generation ? run : undefined;
+		// A model-created Goal may have no earlier hidden continuation to refresh.
+		const needsPathA = Boolean(
+			goal?.status === "active" && matchingRun !== undefined && amendmentVersion > 0 && !hasCurrentContinuation,
+		);
+		if (goal?.status === "active" && (staleSourceMessage !== undefined || needsPathA)) {
+			const canReuseAnchor =
+				transientContinuation !== undefined &&
+				transientContinuation.goalId === goal.id &&
+				transientContinuation.amendmentVersion === amendmentVersion &&
+				transientContinuation.insertIndex <= messages.length &&
+				(transientContinuation.insertIndex === 0
+					? transientContinuation.prevHash === null
+					: transientContinuation.prevHash !== null &&
+						fingerprintMessage(messages[transientContinuation.insertIndex - 1]) === transientContinuation.prevHash);
+			if (canReuseAnchor && transientContinuation !== undefined) {
+				messages.splice(transientContinuation.insertIndex, 0, structuredClone(transientContinuation.message));
+			} else {
+				const snapshot: CustomMessage<GoalContinuationDetails> =
+					staleSourceMessage !== undefined
+						? structuredClone({
+								...staleSourceMessage,
+								content: buildContinuationPrompt(goal),
+								details: { goalId: goal.id, amendmentVersion },
+							})
+						: {
+								role: "custom",
+								customType: GOAL_CONTINUATION_MESSAGE_TYPE,
+								content: buildContinuationPrompt(goal),
+								display: false,
+								timestamp: Date.now(),
+								details: { goalId: goal.id, amendmentVersion },
+							};
+				const insertIndex = messages.length;
+				const prevHash = insertIndex > 0 ? fingerprintMessage(messages[insertIndex - 1]) : null;
+				transientContinuation =
+					insertIndex === 0 || prevHash !== null
+						? { goalId: goal.id, amendmentVersion, insertIndex, prevHash, message: snapshot }
+						: undefined;
+				messages.push(structuredClone(snapshot));
 			}
-			run.amendmentVersion = amendmentVersion;
+		} else {
+			transientContinuation = undefined;
 		}
+		if (matchingRun) matchingRun.amendmentVersion = amendmentVersion;
 		return { messages };
 	});
 
@@ -598,6 +637,7 @@ export default function (pi: ExtensionAPI): void {
 		activeCtx = undefined;
 		pendingBootstrap = undefined;
 		bootstrapId = undefined;
+		transientContinuation = undefined;
 		admission.invalidate();
 		removeAbortListener?.();
 		if (agentGoalAccounting !== null) await accountCurrentAgentTurn(ctx, EMPTY_USAGE, "active");
@@ -730,6 +770,18 @@ function isAssistantUsageMessage(message: unknown): message is AssistantUsageMes
 function numericUsageField(usage: Record<string, unknown>, key: string): number {
 	const value = usage[key];
 	return typeof value === "number" && Number.isFinite(value) ? value : 0;
+}
+
+function fingerprintMessage(message: unknown): string | null {
+	let serialized: string | undefined;
+	try {
+		serialized = JSON.stringify(message);
+	} catch (error) {
+		if (error instanceof TypeError || error instanceof RangeError) return null;
+		throw error;
+	}
+	if (serialized === undefined) return null;
+	return createHash("sha256").update(serialized).digest("hex");
 }
 
 function errorMessage(error: unknown): string {

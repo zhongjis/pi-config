@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 
 import type { AgentToolResult, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { amendGoal, goalFilePath, readGoal, updateGoal } from "../src/goal/store.js";
+import { accountGoalUsage, amendGoal, goalFilePath, readGoal, updateGoal } from "../src/goal/store.js";
 import type { GoalStoreRef } from "../src/goal/types.js";
 import { goalFooterIndicator } from "../src/goal/ui.js";
 import piGoalExtension from "../src/index.js";
@@ -516,6 +516,7 @@ describe("pi-goal extension command UI parity", () => {
 
 describe("Goal user input", () => {
 	afterEach(async () => {
+		resetClock();
 		await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 	});
 
@@ -659,6 +660,385 @@ describe("Goal user input", () => {
 		expect(harness.results.at(-1)).toEqual({
 			messages: [{ ...message, content: "current", details: { goalId: goal.id, amendmentVersion: 2 } }],
 		});
+	});
+
+	function readReturnedMessages(result: unknown): unknown[] {
+		if (typeof result !== "object" || result === null || !("messages" in result) || !Array.isArray(result.messages)) {
+			throw new Error("Expected context handler to return { messages: unknown[] }");
+		}
+		return result.messages;
+	}
+
+	async function emitContextMessages(
+		harness: ReturnType<typeof createHarness>,
+		ctx: GoalContext,
+		messages: unknown[],
+	): Promise<unknown[]> {
+		await harness.emit("context", { type: "context", messages: structuredClone(messages) }, ctx);
+		return readReturnedMessages(harness.results.at(-1));
+	}
+
+	async function startModelCreatedAmendedGoal(tokenBudget?: number) {
+		setClock(1_000);
+		const harness = createHarness();
+		const ctx = await createContext("anchor-path-a");
+		await harness.emit("session_start", { type: "session_start" }, ctx);
+		await harness.emit("agent_start", { type: "agent_start" }, ctx);
+		const params: Record<string, unknown> = { objective: "Finish the task" };
+		if (tokenBudget !== undefined) params.token_budget = tokenBudget;
+		await harness.tool("create_goal").execute("tc-create", params, undefined, undefined, ctx);
+		await harness.emit(
+			"input",
+			{ type: "input", text: "Steered requirement 1", source: "interactive", streamingBehavior: "steer" },
+			ctx,
+		);
+		const goal = await readGoal(refForContext(ctx));
+		if (!goal) throw new Error("Missing model-created goal");
+		return { harness, ctx, goal };
+	}
+
+	it("anchors Path A model-created continuation at a fixed prefix index across turns", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const turn1 = [
+			{ role: "user", content: "Initial task", timestamp: 100 },
+			{ role: "assistant", content: [{ type: "toolCall", id: "c1", name: "bash", arguments: {} }], timestamp: 200 },
+			{ role: "toolResult", toolCallId: "c1", toolName: "bash", content: [{ type: "text", text: "ok" }], timestamp: 300 },
+			{ role: "user", content: "Steered requirement 1", timestamp: 400 },
+		];
+		const out1 = await emitContextMessages(harness, ctx, turn1);
+		advanceClock(5_000);
+		const turn2 = [
+			...turn1,
+			{ role: "assistant", content: [{ type: "toolCall", id: "c2", name: "bash", arguments: {} }], timestamp: 500 },
+			{ role: "toolResult", toolCallId: "c2", toolName: "bash", content: [{ type: "text", text: "ok2" }], timestamp: 600 },
+		];
+		const out2 = await emitContextMessages(harness, ctx, turn2);
+		advanceClock(5_000);
+		const turn3 = [
+			...turn2,
+			{ role: "assistant", content: [{ type: "toolCall", id: "c3", name: "bash", arguments: {} }], timestamp: 700 },
+			{ role: "toolResult", toolCallId: "c3", toolName: "bash", content: [{ type: "text", text: "ok3" }], timestamp: 800 },
+		];
+		const out3 = await emitContextMessages(harness, ctx, turn3);
+
+		expect(out1).toHaveLength(5);
+		expect(out1[4]).toMatchObject({
+			role: "custom",
+			customType: "pi-goal-continuation",
+			details: { goalId: goal.id, amendmentVersion: 1 },
+		});
+		expect(out2.slice(0, out1.length)).toEqual(out1);
+		expect(out3.slice(0, out2.length)).toEqual(out2);
+		expect(out2[4]).toEqual(out1[4]);
+		expect(out3[4]).toEqual(out1[4]);
+	});
+
+	it("anchors Path B stale persisted continuation and preserves legacy missing amendmentVersion when run is null", async () => {
+		setClock(2_000);
+		const harness = createHarness();
+		const ctx = await createContext("anchor-path-b");
+		await harness.command("goal").handler("Original persisted objective", ctx);
+		const created = await readGoal(refForContext(ctx));
+		if (!created) throw new Error("Missing goal");
+		await amendGoal(refForContext(ctx), "Steered v1", { expectedGoalId: created.id, isCurrent: () => true });
+
+		// Legacy pre-amendment entry omits details.amendmentVersion (must normalize to 0) and run is null.
+		const legacyStale = {
+			role: "custom",
+			customType: "pi-goal-continuation",
+			content: "legacy v0",
+			display: false,
+			timestamp: 50,
+			details: { goalId: created.id },
+		};
+		const turn1 = [
+			{ role: "user", content: "Start", timestamp: 10 },
+			legacyStale,
+			{ role: "user", content: "Steered v1", timestamp: 100 },
+		];
+		const out1 = await emitContextMessages(harness, ctx, turn1);
+		advanceClock(3_000);
+		const turn2 = [
+			...turn1,
+			{ role: "assistant", content: [{ type: "text", text: "Working" }], timestamp: 200 },
+		];
+		const out2 = await emitContextMessages(harness, ctx, turn2);
+		advanceClock(3_000);
+		const turn3 = [
+			...turn2,
+			{ role: "assistant", content: [{ type: "text", text: "More work" }], timestamp: 300 },
+		];
+		const out3 = await emitContextMessages(harness, ctx, turn3);
+
+		expect(out1).toHaveLength(3);
+		expect(out1[2]).toMatchObject({
+			role: "custom",
+			customType: "pi-goal-continuation",
+			details: { goalId: created.id, amendmentVersion: 1 },
+			content: expect.stringContaining("<amendment>\nSteered v1\n</amendment>"),
+		});
+		expect(out2.slice(0, out1.length)).toEqual(out1);
+		expect(out3.slice(0, out2.length)).toEqual(out2);
+	});
+
+	it("isolates cached anchor snapshot from downstream context handler mutations", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const turn1 = [{ role: "user", content: "Steered requirement 1", timestamp: 100 }];
+		const out1 = await emitContextMessages(harness, ctx, turn1);
+		const emitted1 = out1[1];
+		if (
+			typeof emitted1 !== "object" ||
+			emitted1 === null ||
+			!("content" in emitted1) ||
+			!("details" in emitted1) ||
+			typeof emitted1.details !== "object" ||
+			emitted1.details === null
+		) {
+			throw new Error("Expected emitted continuation message");
+		}
+		const originalContent = emitted1.content;
+		Object.assign(emitted1, { content: `${String(originalContent)} [mutated-1]` });
+		Object.assign(emitted1.details, { amendmentVersion: 99 });
+
+		const turn2 = [...turn1, { role: "assistant", content: "Step 1", timestamp: 200 }];
+		const out2 = await emitContextMessages(harness, ctx, turn2);
+		const emitted2 = out2[1];
+		expect(emitted2).toMatchObject({
+			content: originalContent,
+			details: { goalId: goal.id, amendmentVersion: 1 },
+		});
+		if (typeof emitted2 === "object" && emitted2 !== null && "details" in emitted2 && typeof emitted2.details === "object" && emitted2.details !== null) {
+			Object.assign(emitted2, { content: `${String(originalContent)} [mutated-2]` });
+			Object.assign(emitted2.details, { amendmentVersion: 77 });
+		}
+
+		const turn3 = [...turn2, { role: "assistant", content: "Step 2", timestamp: 300 }];
+		const out3 = await emitContextMessages(harness, ctx, turn3);
+		expect(out3[1]).toMatchObject({
+			content: originalContent,
+			details: { goalId: goal.id, amendmentVersion: 1 },
+		});
+	});
+
+	it("re-anchors on second amendment (v1 -> v2) and stabilizes thereafter", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const turn1 = [{ role: "user", content: "Steered requirement 1", timestamp: 100 }];
+		const out1 = await emitContextMessages(harness, ctx, turn1);
+		const turn2 = [...turn1, { role: "assistant", content: "Step 1", timestamp: 200 }];
+		const out2 = await emitContextMessages(harness, ctx, turn2);
+		expect(out2.slice(0, out1.length)).toEqual(out1);
+
+		await harness.emit(
+			"input",
+			{ type: "input", text: "Steered requirement 2", source: "rpc", streamingBehavior: "steer" },
+			ctx,
+		);
+		const turn3 = [...turn2, { role: "user", content: "Steered requirement 2", timestamp: 300 }];
+		const out3 = await emitContextMessages(harness, ctx, turn3);
+		const turn4 = [...turn3, { role: "assistant", content: "Step 2", timestamp: 400 }];
+		const out4 = await emitContextMessages(harness, ctx, turn4);
+
+		expect(out3).toHaveLength(4);
+		expect(out3[3]).toMatchObject({
+			customType: "pi-goal-continuation",
+			details: { goalId: goal.id, amendmentVersion: 2 },
+			content: expect.stringContaining("<amendment>\nSteered requirement 2\n</amendment>"),
+		});
+		expect(out4.slice(0, out3.length)).toEqual(out3);
+	});
+
+	it("keeps zero-index anchor at index 0 when filtered messages starts empty", async () => {
+		const { harness, ctx } = await startModelCreatedAmendedGoal();
+		const zeroOut1 = await emitContextMessages(harness, ctx, []);
+		const zeroOut2 = await emitContextMessages(harness, ctx, [{ role: "assistant", content: "After empty", timestamp: 10 }]);
+		expect(zeroOut1).toHaveLength(1);
+		expect(zeroOut2.slice(0, zeroOut1.length)).toEqual(zeroOut1);
+	});
+
+	it("re-anchors cleanly after compaction or truncation and stabilizes thereafter", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const preCompact = [
+			{ role: "user", content: "Old 1", timestamp: 1 },
+			{ role: "user", content: "Old 2", timestamp: 2 },
+			{ role: "user", content: "Anchor msg", timestamp: 3 },
+		];
+		const preOut = await emitContextMessages(harness, ctx, preCompact);
+		expect(preOut[3]).toMatchObject({ customType: "pi-goal-continuation", details: { goalId: goal.id, amendmentVersion: 1 } });
+
+		const compacted1 = [{ role: "compactionSummary", summary: "Compacted", timestamp: 4 }];
+		const compactOut1 = await emitContextMessages(harness, ctx, compacted1);
+		const compacted2 = [...compacted1, { role: "assistant", content: "Post-compact", timestamp: 5 }];
+		const compactOut2 = await emitContextMessages(harness, ctx, compacted2);
+		expect(compactOut1).toHaveLength(2);
+		expect(compactOut1[1]).toMatchObject({ customType: "pi-goal-continuation", details: { goalId: goal.id, amendmentVersion: 1 } });
+		expect(compactOut2.slice(0, compactOut1.length)).toEqual(compactOut1);
+	});
+
+	it("keeps deterministic placement after an earlier-message rewrite with unchanged predecessor", async () => {
+		const { harness, ctx } = await startModelCreatedAmendedGoal();
+		const withEarly = [
+			{ role: "user", content: "Early original", timestamp: 10 },
+			{ role: "user", content: "Same pred", timestamp: 11 },
+		];
+		const earlyOut1 = await emitContextMessages(harness, ctx, withEarly);
+		const earlyEdited = [
+			{ role: "user", content: "Early replaced", timestamp: 10 },
+			{ role: "user", content: "Same pred", timestamp: 11 },
+			{ role: "assistant", content: "Next", timestamp: 12 },
+		];
+		const earlyOut2 = await emitContextMessages(harness, ctx, earlyEdited);
+		const earlyEditedNext = [...earlyEdited, { role: "assistant", content: "Next 2", timestamp: 13 }];
+		const earlyOut3 = await emitContextMessages(harness, ctx, earlyEditedNext);
+		expect(earlyOut2[2]).toEqual(earlyOut1[2]);
+		expect(earlyOut3.slice(0, earlyOut2.length)).toEqual(earlyOut2);
+	});
+
+	it("keeps anchored placement without duplicating continuation when predecessor messages are identical", async () => {
+		const { harness, ctx } = await startModelCreatedAmendedGoal();
+		const dupPred = [
+			{ role: "user", content: "Dup", timestamp: 20 },
+			{ role: "user", content: "Dup", timestamp: 20 },
+		];
+		const dupOut1 = await emitContextMessages(harness, ctx, dupPred);
+		const dupOut2 = await emitContextMessages(harness, ctx, [...dupPred, { role: "assistant", content: "After dup", timestamp: 21 }]);
+		expect(
+			dupOut2.filter((m) => typeof m === "object" && m !== null && "customType" in m && m.customType === "pi-goal-continuation"),
+		).toHaveLength(1);
+		expect(dupOut2.slice(0, dupOut1.length)).toEqual(dupOut1);
+	});
+
+	it("falls back safely on non-JSON-safe predecessors (BigInt and circular) and recovers once hashable", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const bigIntPred = { role: "custom", customType: "other", content: "x", display: false, timestamp: 30, details: { n: BigInt(42) } };
+		await harness.emit("context", { type: "context", messages: [bigIntPred] }, ctx);
+		expect(harness.results.at(-1)).toMatchObject({
+			messages: [bigIntPred, { customType: "pi-goal-continuation", details: { goalId: goal.id, amendmentVersion: 1 } }],
+		});
+
+		const cyclicDetails: Record<string, unknown> = {};
+		cyclicDetails.self = cyclicDetails;
+		const cyclicPred = { role: "custom", customType: "other", content: "y", display: false, timestamp: 31, details: cyclicDetails };
+		await harness.emit("context", { type: "context", messages: [cyclicPred] }, ctx);
+		expect(harness.results.at(-1)).toMatchObject({
+			messages: [cyclicPred, { customType: "pi-goal-continuation", details: { goalId: goal.id, amendmentVersion: 1 } }],
+		});
+
+		// Recovery at next JSON-serializable predecessor anchors and stabilizes.
+		const recovered1 = [bigIntPred, { role: "assistant", content: "Hashable tail", timestamp: 32 }];
+		await harness.emit("context", { type: "context", messages: [...recovered1] }, ctx);
+		const recOut1 = readReturnedMessages(harness.results.at(-1));
+		expect(recOut1[2]).toMatchObject({ customType: "pi-goal-continuation", details: { goalId: goal.id, amendmentVersion: 1 } });
+
+		const recovered2 = [...recovered1, { role: "assistant", content: "Next hashable", timestamp: 33 }];
+		await harness.emit("context", { type: "context", messages: [...recovered2] }, ctx);
+		const recOut2 = readReturnedMessages(harness.results.at(-1));
+		expect(recOut2.slice(0, recOut1.length)).toEqual(recOut1);
+	});
+
+	it("keeps anchored Budget snapshot frozen while persisted goal accounting remains live", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal(10_000);
+		const turn1 = [{ role: "user", content: "Steered requirement 1", timestamp: 100 }];
+		const out1 = await emitContextMessages(harness, ctx, turn1);
+		expect(out1[1]).toMatchObject({
+			content: expect.stringContaining("- Tokens used: 0"),
+		});
+
+		await accountGoalUsage(
+			refForContext(ctx),
+			{ input: 1_500, output: 500, cacheRead: 0, cacheWrite: 0, totalTokens: 2_000 },
+			10,
+			"active",
+			goal.id,
+		);
+		expect((await readGoal(refForContext(ctx)))?.tokensUsed).toBe(2_000);
+
+		const turn2 = [...turn1, { role: "assistant", content: "Step 1", timestamp: 200 }];
+		const out2 = await emitContextMessages(harness, ctx, turn2);
+		expect(out2.slice(0, out1.length)).toEqual(out1);
+		expect(out2[1]).toMatchObject({
+			content: expect.stringContaining("- Tokens used: 0"),
+		});
+	});
+
+	it("clears transient anchor on persisted takeover, completion, and session resets (distinguishing Path A vs Path B on canceled switch)", async () => {
+		const { harness, ctx, goal } = await startModelCreatedAmendedGoal();
+		const turn1 = [{ role: "user", content: "Steered requirement 1", timestamp: 100 }];
+		const anchored = await emitContextMessages(harness, ctx, turn1);
+		expect(anchored).toHaveLength(2);
+
+		// Persisted current-version continuation takes over cleanly without duplicating.
+		const persistedCurrent = {
+			role: "custom",
+			customType: "pi-goal-continuation",
+			content: "persisted v1",
+			display: false,
+			timestamp: 150,
+			details: { goalId: goal.id, amendmentVersion: 1 },
+		};
+		const takeover = await emitContextMessages(harness, ctx, [...turn1, persistedCurrent]);
+		expect(takeover).toEqual([...turn1, persistedCurrent]);
+
+		// Re-anchor under Path A, then simulate canceled session_before_switch:
+		// Path A does not inject until a matching agent_start, while Path B re-anchors run-independently.
+		const anchoredAgain = await emitContextMessages(harness, ctx, turn1);
+		expect(anchoredAgain).toHaveLength(2);
+		const oldTimestamp =
+			typeof anchoredAgain[1] === "object" && anchoredAgain[1] !== null && "timestamp" in anchoredAgain[1]
+				? anchoredAgain[1].timestamp
+				: undefined;
+		advanceClock(5_000);
+		await harness.emit("session_before_switch", { type: "session_before_switch" }, ctx);
+
+		// Path A: run generation was invalidated by session_before_switch -> no Path A injection.
+		const afterCanceledSwitchPathA = await emitContextMessages(harness, ctx, [
+			...turn1,
+			{ role: "assistant", content: "After canceled switch", timestamp: 200 },
+		]);
+		expect(afterCanceledSwitchPathA).toHaveLength(2);
+
+		// Path B: stale persisted v0 still refreshes run-independently with a fresh anchor (not reusing old index).
+		const staleV0 = {
+			role: "custom",
+			customType: "pi-goal-continuation",
+			content: "stale v0",
+			display: false,
+			timestamp: 50,
+			details: { goalId: goal.id, amendmentVersion: 0 },
+		};
+		const afterCanceledSwitchPathB = await emitContextMessages(harness, ctx, [
+			staleV0,
+			...turn1,
+			{ role: "assistant", content: "After canceled switch", timestamp: 200 },
+		]);
+		expect(afterCanceledSwitchPathB).toHaveLength(3);
+		expect(afterCanceledSwitchPathB[2]).toMatchObject({
+			customType: "pi-goal-continuation",
+			details: { goalId: goal.id, amendmentVersion: 1 },
+		});
+
+		// New agent_start re-enables Path A with a fresh timestamp (not reusing old anchor).
+		await harness.emit("agent_start", { type: "agent_start" }, ctx);
+		advanceClock(5_000);
+		const freshPathA = await emitContextMessages(harness, ctx, turn1);
+		expect(freshPathA).toHaveLength(2);
+		expect(
+			typeof freshPathA[1] === "object" && freshPathA[1] !== null && "timestamp" in freshPathA[1]
+				? freshPathA[1].timestamp
+				: undefined,
+		).not.toBe(oldTimestamp);
+
+		// session_shutdown clears anchor.
+		await harness.emit("session_shutdown", { type: "session_shutdown" }, ctx);
+		const afterShutdown = await emitContextMessages(harness, ctx, turn1);
+		expect(afterShutdown).toEqual(turn1);
+
+		// Completion clears anchor and stops injecting.
+		await harness.emit("session_start", { type: "session_start" }, ctx);
+		await harness.emit("agent_start", { type: "agent_start" }, ctx);
+		await emitContextMessages(harness, ctx, turn1);
+		await harness.tool("update_goal").execute("tc-done", { status: "complete" }, undefined, undefined, ctx);
+		const afterComplete = await emitContextMessages(harness, ctx, turn1);
+		expect(afterComplete).toEqual(turn1);
 	});
 });
 

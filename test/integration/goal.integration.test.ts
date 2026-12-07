@@ -1,7 +1,10 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { fauxAssistantMessage, fauxText } from "@earendil-works/pi-ai";
+import { type Context, fauxAssistantMessage, fauxText, type Model } from "@earendil-works/pi-ai";
+import { stream as streamOpenAICodexResponses } from "@earendil-works/pi-ai/api/openai-codex-responses";
+import { convertResponsesMessages } from "@earendil-works/pi-ai/api/openai-responses-shared";
+import { normalizeContext } from "@earendil-works/pi-ai/utils/transcript";
 import type { AgentSession, ExtensionAPI, ExtensionUIContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -712,5 +715,297 @@ describe("Goal in native Pi", () => {
 		await session.waitForIdle();
 		expect(await readGoal(ref)).toMatchObject({ status: "complete" });
 		expect(test.events.all.some((event) => event.type === "agent_settled")).toBe(true);
+	});
+
+	function noopTool(name = "goal_step") {
+		return (pi: ExtensionAPI) => {
+			pi.registerTool({
+				name,
+				label: "Step",
+				description: "No-op step fixture",
+				parameters: Type.Object({ n: Type.Optional(Type.Number()) }),
+				async execute(_id, params) {
+					return { content: [{ type: "text", text: `step ${String(params.n ?? 0)} ok` }], details: {} };
+				},
+			});
+		};
+	}
+
+	function isRecordValue(value: unknown): value is Record<string, unknown> {
+		return typeof value === "object" && value !== null;
+	}
+
+	async function captureCodexRequestPayload(
+		model: Model<"openai-codex-responses">,
+		context: Context,
+		sessionId: string,
+	): Promise<Record<string, unknown>> {
+		const controller = new AbortController();
+		let captured: Record<string, unknown> | undefined;
+		const placeholderJwt =
+			"eyJhbGciOiJub25lIn0.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoibG9jYWwtdGVzdCJ9fQ.placeholder";
+		const stream = streamOpenAICodexResponses(model, normalizeContext(context), {
+			apiKey: placeholderJwt,
+			sessionId,
+			transport: "sse",
+			signal: controller.signal,
+			onPayload(payload) {
+				if (isRecordValue(payload)) captured = structuredClone(payload);
+				controller.abort();
+				return undefined;
+			},
+		});
+		for await (const _event of stream) {
+			// Drains until abort terminates the stream before network I/O.
+		}
+		if (!captured) throw new Error("Expected Codex onPayload to capture outbound request body");
+		return captured;
+	}
+
+	it("keeps consecutive post-steer provider prefixes and serialized Codex delta inputs stable for model-created Goals", async () => {
+		let entered: () => void = () => {};
+		const waiting = new Promise<void>((resolve) => {
+			entered = resolve;
+		});
+		let release: () => void = () => {};
+		const gate = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		const observedContinuations: Array<Array<{ index: number; details: unknown }>> = [];
+		const capturedContexts: Context[] = [];
+		test = await createTestSession({
+			extensions: [GOAL_EXTENSION],
+			extensionFactories: [
+				waitTool(entered, gate),
+				noopTool(),
+				(pi: ExtensionAPI) => {
+					pi.on("context", (event) => {
+						const hits: Array<{ index: number; details: unknown }> = [];
+						for (let index = 0; index < event.messages.length; index++) {
+							const message = event.messages[index];
+							if (message?.role === "custom" && message.customType === "pi-goal-continuation") {
+								hits.push({ index, details: message.details });
+							}
+						}
+						observedContinuations.push(hits);
+					});
+				},
+			],
+			fauxResponseRouter: (context) => {
+				capturedContexts.push(structuredClone(context));
+				return undefined;
+			},
+		});
+		const session: AgentSession = test.session;
+		await session.prompt("/goal");
+		const running = test.run(
+			when("Start model-created goal work", [
+				calls("create_goal", { objective: "Original model objective" }),
+				calls("goal_wait"),
+				calls("goal_step", { n: 1 }),
+				calls("goal_step", { n: 2 }),
+				calls("update_goal", { status: "complete" }),
+				says("Completed model goal"),
+			]),
+		);
+		await waiting;
+		const postSteerStart = capturedContexts.length;
+		await session.prompt("Steered model amendment", { source: "interactive", streamingBehavior: "steer" });
+		release();
+		await running;
+		await session.waitForIdle();
+
+		const ref = goalStoreRef({ cwd: test.cwd, sessionManager: session.sessionManager });
+		const goal = await readGoal(ref);
+		expect(goal).toMatchObject({
+			objective: "Original model objective",
+			amendments: ["Steered model amendment"],
+			status: "complete",
+		});
+
+		// Post-steer pre-completion turns: goal_step(1), goal_step(2), update_goal(complete).
+		const postSteerIndices = [postSteerStart, postSteerStart + 1, postSteerStart + 2];
+		const anchorIndex = observedContinuations[postSteerStart]?.[0]?.index;
+		expect(anchorIndex).toEqual(expect.any(Number));
+		for (const idx of postSteerIndices) {
+			expect(observedContinuations[idx]).toEqual([
+				{ index: anchorIndex, details: { goalId: goal?.id, amendmentVersion: 1 } },
+			]);
+		}
+
+		// Consecutive faux-provider contexts satisfy strict prefix equality and include the amendment.
+		for (let i = 0; i < postSteerIndices.length - 1; i++) {
+			const prevIdx = postSteerIndices[i];
+			const nextIdx = postSteerIndices[i + 1];
+			if (prevIdx === undefined || nextIdx === undefined) throw new Error("Missing post-steer index");
+			const prevMessages = capturedContexts[prevIdx]?.messages;
+			const nextMessages = capturedContexts[nextIdx]?.messages;
+			if (!prevMessages || !nextMessages) throw new Error("Missing captured provider context");
+			expect(JSON.stringify(prevMessages)).toContain("<amendment>\\nSteered model amendment\\n</amendment>");
+			expect(JSON.stringify(nextMessages.slice(0, prevMessages.length))).toBe(JSON.stringify(prevMessages));
+		}
+
+		// Offline real-runtime Codex serialization & WebSocket delta eligibility check (no network I/O).
+		const codexModel: Model<"openai-codex-responses"> = {
+			id: "gpt-6.2-sol",
+			name: "gpt-6.2-sol",
+			api: "openai-codex-responses",
+			provider: "cliproxyapi",
+			baseUrl: "http://127.0.0.1:1/backend-api/codex",
+			reasoning: true,
+			input: ["text", "image"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 500_000,
+			maxTokens: 128_000,
+		};
+		const ctxK = capturedContexts[postSteerStart];
+		const ctxK1 = capturedContexts[postSteerStart + 1];
+		if (!ctxK || !ctxK1) throw new Error("Missing consecutive post-steer contexts");
+		const assistantMessages = test.events.messages.filter((message) => message.role === "assistant");
+		const turnKAssistant = assistantMessages[postSteerStart];
+		if (!turnKAssistant || turnKAssistant.role !== "assistant") {
+			throw new Error("Missing turn k assistant output");
+		}
+		const sessionId = "offline-codex-delta-check";
+		const bodyK = await captureCodexRequestPayload(codexModel, ctxK, sessionId);
+		const bodyK1 = await captureCodexRequestPayload(codexModel, ctxK1, sessionId);
+		const { input: inputK, previous_response_id: _prevK, ...nonInputK } = bodyK;
+		const { input: inputK1, previous_response_id: _prevK1, ...nonInputK1 } = bodyK1;
+		expect(nonInputK1).toEqual(nonInputK);
+		expect(Array.isArray(inputK)).toBe(true);
+		expect(Array.isArray(inputK1)).toBe(true);
+		if (!Array.isArray(inputK) || !Array.isArray(inputK1)) throw new Error("Expected Codex input arrays");
+		const lastResponseItems = convertResponsesMessages(
+			codexModel,
+			normalizeContext({ messages: [turnKAssistant] }),
+			new Set(["openai-codex", "cliproxyapi"]),
+		).filter((item) => item.type !== "function_call_output" && item.type !== "custom_tool_call_output");
+		const baseline = [...inputK, ...lastResponseItems];
+		expect(inputK1.slice(0, baseline.length)).toEqual(baseline);
+	});
+
+	it("keeps consecutive post-steer provider prefixes stable across v1 and v2 steers on command-started Goals", async () => {
+		let entered1: () => void = () => {};
+		const waiting1 = new Promise<void>((resolve) => {
+			entered1 = resolve;
+		});
+		let release1: () => void = () => {};
+		const gate1 = new Promise<void>((resolve) => {
+			release1 = resolve;
+		});
+		let entered2: () => void = () => {};
+		const waiting2 = new Promise<void>((resolve) => {
+			entered2 = resolve;
+		});
+		let release2: () => void = () => {};
+		const gate2 = new Promise<void>((resolve) => {
+			release2 = resolve;
+		});
+		const observedContinuations: Array<Array<{ index: number; details: unknown }>> = [];
+		const capturedContexts: Context[] = [];
+		test = await createTestSession({
+			extensions: [GOAL_EXTENSION],
+			extensionFactories: [
+				waitTool(entered1, gate1),
+				(pi: ExtensionAPI) => {
+					pi.registerTool({
+						name: "goal_wait_2",
+						label: "Wait 2",
+						description: "Second steer gate",
+						parameters: Type.Object({}),
+						async execute() {
+							entered2();
+							await gate2;
+							return { content: [{ type: "text", text: "Wait 2 finished" }], details: {} };
+						},
+					});
+				},
+				noopTool(),
+				(pi: ExtensionAPI) => {
+					pi.on("context", (event) => {
+						const hits: Array<{ index: number; details: unknown }> = [];
+						for (let index = 0; index < event.messages.length; index++) {
+							const message = event.messages[index];
+							if (message?.role === "custom" && message.customType === "pi-goal-continuation") {
+								hits.push({ index, details: message.details });
+							}
+						}
+						observedContinuations.push(hits);
+					});
+				},
+			],
+			fauxResponseRouter: (context) => {
+				capturedContexts.push(structuredClone(context));
+				return undefined;
+			},
+		});
+		const session: AgentSession = test.session;
+		const running = test.run(
+			when("/goal Original command goal", [
+				calls("goal_wait"),
+				calls("goal_step", { n: 1 }),
+				calls("goal_step", { n: 2 }),
+				calls("goal_wait_2"),
+				calls("goal_step", { n: 3 }),
+				calls("goal_step", { n: 4 }),
+				calls("update_goal", { status: "complete" }),
+				says("Completed command goal"),
+			]),
+		);
+
+		await waiting1;
+		const v1Start = capturedContexts.length;
+		await session.prompt("Command amendment v1", { source: "interactive", streamingBehavior: "steer" });
+		release1();
+
+		await waiting2;
+		const v2Start = capturedContexts.length;
+		await session.prompt("Command amendment v2", { source: "rpc", streamingBehavior: "steer" });
+		release2();
+
+		await running;
+		await session.waitForIdle();
+
+		const ref = goalStoreRef({ cwd: test.cwd, sessionManager: session.sessionManager });
+		const goal = await readGoal(ref);
+		expect(goal).toMatchObject({
+			objective: "Original command goal",
+			amendments: ["Command amendment v1", "Command amendment v2"],
+			status: "complete",
+		});
+
+		// Under v1: goal_step(1), goal_step(2), goal_wait_2 share constant anchor index and strict prefix.
+		const v1Indices = [v1Start, v1Start + 1, v1Start + 2];
+		const v1AnchorIndex = observedContinuations[v1Start]?.[0]?.index;
+		expect(v1AnchorIndex).toEqual(expect.any(Number));
+		for (const idx of v1Indices) {
+			expect(observedContinuations[idx]).toEqual([
+				{ index: v1AnchorIndex, details: { goalId: goal?.id, amendmentVersion: 1 } },
+			]);
+		}
+		for (let i = 0; i < v1Indices.length - 1; i++) {
+			const a = capturedContexts[v1Indices[i] ?? -1]?.messages;
+			const b = capturedContexts[v1Indices[i + 1] ?? -1]?.messages;
+			if (!a || !b) throw new Error("Missing v1 captured contexts");
+			expect(JSON.stringify(b.slice(0, a.length))).toBe(JSON.stringify(a));
+		}
+
+		// Under v2: goal_step(3), goal_step(4), update_goal(complete) re-anchor once and stay strict prefix.
+		const v2Indices = [v2Start, v2Start + 1, v2Start + 2];
+		const v2AnchorIndex = observedContinuations[v2Start]?.[0]?.index;
+		expect(v2AnchorIndex).toEqual(expect.any(Number));
+		expect(v2AnchorIndex).toBeGreaterThan(v1AnchorIndex ?? -1);
+		for (const idx of v2Indices) {
+			expect(observedContinuations[idx]).toEqual([
+				{ index: v2AnchorIndex, details: { goalId: goal?.id, amendmentVersion: 2 } },
+			]);
+		}
+		for (let i = 0; i < v2Indices.length - 1; i++) {
+			const a = capturedContexts[v2Indices[i] ?? -1]?.messages;
+			const b = capturedContexts[v2Indices[i + 1] ?? -1]?.messages;
+			if (!a || !b) throw new Error("Missing v2 captured contexts");
+			expect(JSON.stringify(a)).toContain("<amendment>\\nCommand amendment v2\\n</amendment>");
+			expect(JSON.stringify(b.slice(0, a.length))).toBe(JSON.stringify(a));
+		}
 	});
 });
