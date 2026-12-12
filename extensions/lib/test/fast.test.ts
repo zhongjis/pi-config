@@ -49,14 +49,16 @@ describe("existing fast factory characterization", () => {
 		await apiKey.toggle();
 		expect(apiKey.request(payload)).toBeUndefined();
 	});
-	it.each([cliproxy, cliproxyResponses])("CLIProxyAPI defaults off, accepts local API-key auth, and injects priority through $api", async (model) => {
+	it.each([cliproxy, cliproxyResponses].flatMap((model) =>
+		["gpt-6.2-astra", "gpt-6.3-astra"].map((id) => ({ ...model, id })),
+	))("CLIProxyAPI injects priority for $id through $api after toggling on", async (model) => {
 		const fast = baseline({ ...model }, false, true);
 		const payload = { model: model.id };
 		expect(fast.request(payload)).toBeUndefined();
 		await fast.toggle();
 		expect(fast.request(payload)).toEqual({ ...payload, service_tier: "priority" });
 		expect(fast.request({ ...payload, service_tier: "default" })).toBeUndefined();
-		expect(fast.ui.notify).toHaveBeenLastCalledWith(`Fast mode is on and active for ${cliproxy.provider}/${cliproxy.id}; requests will use service_tier=priority.`, "info");
+		expect(fast.ui.notify).toHaveBeenLastCalledWith(`Fast mode is on and active for ${model.provider}/${model.id}; requests will use service_tier=priority.`, "info");
 		expect(fast.ui.setStatus).toHaveBeenLastCalledWith("fast", "fast");
 	});
 	it("anthropic injects speed and OAuth betas, preserves other headers, and removes only fast beta on toggle off", async () => {
