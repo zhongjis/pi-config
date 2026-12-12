@@ -2,7 +2,7 @@
 
 Status: shipped
 Date: 2026-10-12
-Related: [../../modes/kuafu/skills/gate-review/SKILL.md](../../modes/kuafu/skills/gate-review/SKILL.md) · [../../modes/kuafu/mode.md](../../modes/kuafu/mode.md) · [../../extensions/ulw/prompts/default.md](../../extensions/ulw/prompts/default.md) · [0001-orchestration-sizing-follows-upstream-omo.md](0001-orchestration-sizing-follows-upstream-omo.md)
+Related: [../../modes/kuafu/skills/gate-review/SKILL.md](../../modes/kuafu/skills/gate-review/SKILL.md) · [../../modes/kuafu/default.md](../../modes/kuafu/default.md) · [../../extensions/ulw/prompts/default.md](../../extensions/ulw/prompts/default.md) · [0001-orchestration-sizing-follows-upstream-omo.md](0001-orchestration-sizing-follows-upstream-omo.md)
 
 ## Context
 

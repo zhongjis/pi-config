@@ -122,8 +122,6 @@ This skill is extracted from real production extensions. Contributions welcome:
 2. Improve examples
 3. Fix bugs or clarify documentation
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
-
 ## Credits
 
 Patterns derived from studying these production extensions:

@@ -62,7 +62,6 @@ awaitingUserAction: {
 ```
 
 Continuation contract:
-- [`finish-continuation.ts`](tasks/src/lifecycle/finish-continuation.ts) is the reference consumer of both signals.
 - Any existing Goal record owns continuation; Tasks never overrides Goal status or limits.
 - New generic waiting flows MUST use `awaitingUserAction`; `planReviewPending` serves only the plan-review flow.
 
