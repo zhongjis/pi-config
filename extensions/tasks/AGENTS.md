@@ -10,15 +10,10 @@ Maintain persistent task tracking, dependencies, and task supervision state.
 ## Local Contracts
 
 - Batch creation MUST remain all-or-nothing on malformed input.
-- Batch updates MUST remain best-effort, with per-item acceptance/rejection reporting.
-- Dependency edges MUST remain bidirectional; deletion removes the task and its edges.
 - Persistence MUST retain advisory locking and atomic replacement.
 - Schema-v1 migration MUST occur on first write under lock, preserving pre-v2 snapshots.
-- State-machine changes MUST preserve illegal-transition and late-reply protections.
-- Goal records in every status own continuation; Goal lookup failures MUST suppress task nudges.
 - Automatic follow-ups MUST respect child, user/mode, worker/process waits and clean settlement; asynchronous decisions MUST recheck live state.
-- Nudges NEVER mutate tasks; stagnation/cap emits one visible unresolved notice.
-- Finish listeners MUST attach only at session_start and detach on shutdown; filtered factories NEVER subscribe.
+- Nudges NEVER mutate tasks.
 - Nudge prompts MUST bound task summaries and require dependency order plus verification before completion.
 
 ## Work Guidance
@@ -30,7 +25,6 @@ Maintain persistent task tracking, dependencies, and task supervision state.
 ## Verification
 
 - From repository root: `pnpm exec vitest run --project unit extensions/tasks/test`.
-- [Task tool](test/task-tool.test.ts), [FSM](test/fsm-illegal-transition.test.ts), and [store](test/task-store.test.ts) tests cover distinct contracts.
 
 ## Child DOX Index
 

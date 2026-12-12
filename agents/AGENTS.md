@@ -15,16 +15,15 @@ Callable Subagent definitions and their bounded delegation contracts.
 - [Subagents custom agents](../extensions/subagents/README.md#custom-agents) owns the per-name definition loading order and fallback warnings.
 - You MUST preserve role boundaries in the [orchestration guide](../docs/guides/agent-orchestration.md).
 - You MUST align tool allowlists with each agent's stated role.
-- Implementation workers MUST remain non-delegating; they investigate with their own tools and return unresolved research needs to the orchestrator.
+- Implementation workers investigate with their own tools and return unresolved research needs to the orchestrator.
 - Read-only consultants MUST NOT receive mutating tools; read-only agents with bash MUST set `smart_guard: bash-read-only-v1` ([shared parser](../extensions/lib/agent-frontmatter.ts)).
 - `delegation` on a Subagent enables only `delegate_research`; its `+` rules MUST name read-only research Subagents; rules that resolve to none disable nesting and warn the user ([ADR 0007](../docs/adr/0007-nested-research-through-a-root-manager-bridge.md)).
 - `extensions:` MUST list only extensions that provide the agent's tools or shape them: the bash stack (`better-bash-tool`, `rtk`, `direnv`) for agents with `bash`, `filter-outputs` for every agent with tools, and `profiles` for agents with external research tools. NEVER list the runner-injected `smart-tool-guards`, `session-local`, or `fast`.
-- `tools:` MUST start from `+@all`; its built-in line grants only the needed built-in tools, e.g. `-@builtin, +read, +bash` for read-only agents.
+- The `tools:` built-in line grants only the needed built-in tools, e.g. `-@builtin, +read, +bash` for read-only agents.
 - Mode frontmatter, not guide tables, authorizes mode-scoped delegation.
 - Custom Subagents MUST use `prompt_mode: system_instructions` to inherit global/project AGENTS.md without parent identity, subject to runtime isolation.
 - Frontmatter `description` is model-visible routing text; it MUST state the same duty boundary as the prompt body.
 - Kua Fu/Hou Tu routing prose MUST remain consistent with callable-agent descriptions.
-- Model fallback chains MUST use `cliproxyapi` instead of `openai-codex` for Codex models.
 
 ## Work Guidance
 
@@ -46,6 +45,7 @@ Callable Subagent definitions and their bounded delegation contracts.
 
 - You MUST use the frontmatter guide's verification checklist after definition edits.
 - Agent definition loading coverage: `pnpm exec vitest run --project unit extensions/subagents/test/tool-scope-golden.test.ts`.
+- Fleet policy (`+@all` first, no `openai-codex` chains, read-only agents without edit/write, programming workers without delegation): `pnpm exec vitest run --project unit extensions/modes/test/fleet-policy.test.ts`.
 
 ## Child DOX Index
 

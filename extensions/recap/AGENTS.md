@@ -8,9 +8,7 @@ Provide the vendored session-recap extension.
 
 ## Local Contracts
 
-- `index.ts` remains the auto-discovered default export.
 - Model selection uses `recap.generate` through `tool_models.json`; `recap.model` is not supported.
-- Configured candidates are tried in order with their thinking levels; an authenticated, deduplicated session model uses minimal reasoning last. Aborts do not fall through, and exhausted attempts emit one aggregate warning.
 - Preserve upstream provenance in README and Apache-2.0 LICENSE. Record local deltas in README.
 
 ## Work Guidance

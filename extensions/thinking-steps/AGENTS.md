@@ -8,7 +8,7 @@ Render assistant thinking blocks as structured steps in the interactive TUI.
 
 ## Local Contracts
 
-- MUST preserve native assistant Markdown transformers (including Mermaid) and streaming state while retaining its custom thinking display. Messages without visible thinking MUST remain silent, without placeholder panels or extra spacing; real and redacted thinking remain visible.
+- MUST preserve native assistant Markdown transformers (including Mermaid) and streaming state while retaining its custom thinking display.
 
 ## Work Guidance
 

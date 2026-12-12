@@ -10,7 +10,6 @@ Provide vendored `$skill:` and `$graph:` prompt tokens for inline skill loading 
 
 ## Local Contracts
 
-- `inline-skills` MUST preserve visible `$skill:<name>` tokens and explicit `$graph:<name>` tokens. Graph authorization is session-bound, carries the selected saved graph's compiled input-schema validator, permits one tokenless clarification turn, consumes only a matching call with valid coerced input, guards follow-up tool calls after consumption until the next ordinary user input, never executes directly, and reuses subagents saved-graph resolution for autocomplete and errors.
 
 ## Work Guidance
 

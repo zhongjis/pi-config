@@ -8,7 +8,6 @@ Redact sensitive data from tool outputs before the model sees them.
 
 ## Local Contracts
 
-- MUST redact credential stores as whole files while keeping credential-related source and test paths readable with normal value redaction; [owning code](index.ts) defines store matching.
 
 ## Work Guidance
 

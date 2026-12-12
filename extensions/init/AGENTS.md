@@ -9,12 +9,9 @@ Dispatch Pi-native prompts for hierarchical AGENTS.md initialization and DOX mig
 
 ## Local Contracts
 
-- Both commands MUST forward raw arguments and trigger the follow-up turn.
-- Notifications MUST require UI; headless dispatch remains supported.
 - DOX work MUST remain documentation-only unless the user explicitly authorizes broader changes.
 - Scoped requests MUST constrain migration to the requested paths.
 - Create-new initialization MUST read existing documents before regeneration.
-- Root entrypoint remains a re-export shim; templates stay under source.
 
 ## Work Guidance
 
@@ -25,7 +22,6 @@ Dispatch Pi-native prompts for hierarchical AGENTS.md initialization and DOX mig
 ## Verification
 
 - From repository root: `pnpm exec vitest run --project unit extensions/init/test/init.test.ts`.
-- [Command/template tests](test/init.test.ts) cover arguments, dispatch, headless behavior, and scope contracts.
 
 ## Child DOX Index
 

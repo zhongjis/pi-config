@@ -70,7 +70,7 @@ Default section order:
 
 1. Re-check changed paths against the DOX chain
 2. Update nearest owning docs and any affected parents or children
-3. Refresh every affected Child DOX Index
+3. Refresh every affected Child DOX Index; [test/dox.test.ts](test/dox.test.ts) checks index entries and relative links
 4. Remove stale or contradictory text
 5. Run existing verification when relevant
 6. Report any docs intentionally left unchanged and why
@@ -82,13 +82,11 @@ When the user requests a durable behavior change, record it here or in the relev
 - Keep Panda Harness personal in scope; it is not a shared framework or CI-heavy template.
 - Use `direnv` as the default development-shell loader; the flake remains the environment source of truth.
 - Prefer behavior-preserving extension changes and small, localized refactors.
-- Keep runtime installation separate from repository-only testing infrastructure. Root `AGENTS.md` is Nix-managed; `install.sh` does not install it.
 - Keep the `pnpm-workspace.yaml` catalog's `@earendil-works/*` packages at the Nix runtime pi version (`pi --version`, sourced from `~/personal/nix-config`) and `typebox` at the version `@earendil-works/pi-coding-agent` pins; bump them together when Nix updates pi.
-- Keep global subagent defaults in root `subagents.json`: `maxConcurrentForeground: 4`, `reportUsage: true`, `showCost: true`, `graphRuntimeTrace: true`; `install.sh` symlinks it to `~/.pi/agent/subagents.json`. Agent graphs stay available in all modes while preserving their delegation restrictions.
-- Install repository-owned `agent-graphs/` (the reusable agent-graph portfolio) through `install.sh`; correct global symlinks are idempotent, wrong or dangling symlinks may be replaced, and non-symlink conflicts must remain untouched.
+- Keep global subagent defaults in root [subagents.json](subagents.json).
 - Use [GLOSSARY-MAP.md](GLOSSARY-MAP.md) for terminology — the root [GLOSSARY.md](GLOSSARY.md) plus the [subagents context](extensions/subagents/GLOSSARY.md) — and [README.md](README.md) for repository entrypoints.
 - When changing `modes/`, `agents/`, `extensions/`, or `agent-graphs/`, apply [docs/manifesto.md](docs/manifesto.md), the harness philosophy.
-- NEVER put upstream attribution in LLM-visible content: agent and mode prompts, frontmatter descriptions, skills, tool descriptions and prompt guidelines, injected messages, or graph prompts. This covers source projects (oh-my-openagent/omo, OpenCode, senpi) and their agent names used as lineage ("Oracle", "Prometheus-style", "inspired by …"). Record provenance only in maintainer-facing material: `AGENTS.md`, `README.md`, `docs/`, and code comments. Functional identifiers such as `.omo/` paths are not attribution.
+- NEVER put upstream attribution (source projects, or their agent names used as lineage) in LLM-visible content. [test/llm-visible-attribution.test.ts](test/llm-visible-attribution.test.ts) scans prompt, skill, and graph files; apply the same rule by hand to tool descriptions, prompt guidelines, and injected messages in code. Record provenance only in `AGENTS.md`, `README.md`, `docs/`, and code comments.
 
 ## Documentation Rules
 
@@ -96,12 +94,6 @@ When the user requests a durable behavior change, record it here or in the relev
 - Code is the source of truth. Docs MUST link to owning code instead of copying tools, parameters, commands, hooks, events, config keys, defaults, model chains, type definitions, or file maps.
 - You MUST delete specs, guides, and ideas that are shipped, superseded, or abandoned and no longer describe current or proposed behavior; git keeps history.
 - When authoring docs, you MUST follow [docs/README.md](docs/README.md) for buckets, statuses, ADR lifecycle, and authority.
-
-## Installer Contracts
-
-- Theme installation preserves real directories and unrelated entries, including Home Manager links. It replaces only the exact directory symlink to this repo's `themes/`; unknown directory symlinks and non-directory destinations are refused.
-- Correct per-file theme links are idempotent; absent destinations are linked. Existing conflicts, including dangling symlinks, are refused without overwrite.
-- Keep `themes` allowlisted and handle it before generic directory replacement in the installer.
 
 ## Child DOX Index
 

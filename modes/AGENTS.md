@@ -15,18 +15,13 @@ Mode Agent prompts, model-family variants, and active-mode skills.
 
 - You MUST follow [frontmatter semantics](../docs/guides/agent-frontmatter.md).
 - `default.md` supplies frontmatter and the default body; optional `smart_guard` selects a [runtime guard profile](../extensions/modes/src/hooks.ts), with guarding off when absent.
-- Kua Fu/Hou Tu `tools:` MUST grant `imagegen`; Fu Xi MUST NOT: generation writes files and spends subscription quota.
-- Mode `tools:` MUST start from `+@all` and subtract only tools the model can reach on its own. MUST NOT subtract command-gated tools, which an extension activates only from a user command.
-- Kua Fu/Hou Tu `tools:` MUST grant `agent_graph`, `get_agent_result`, and `resolve_agent_graph_gate`; Fu Xi MUST NOT grant `agent_graph` or `resolve_agent_graph_gate`. Existing delegation and role restrictions still apply.
-- Kua Fu/Hou Tu MUST allow `wenchang`, `chengfeng` and `cangjie` delegation so saved agent graphs that use them pass graph delegation preflight.
-- Kua Fu MUST allow `xuannv`, `direnjie`, `yanluo` and `taishang` delegation so the `deep-plan` graph passes preflight.
-- Mode model fallback chains MUST use `cliproxyapi` instead of `openai-codex` for Codex models.
+- [fleet-policy.test.ts](../extensions/modes/test/fleet-policy.test.ts) pins mode tool grants, saved-graph delegation targets, and `cliproxyapi` Codex chains. Fu Xi is denied `imagegen` because generation writes files and spends subscription quota.
+- Mode `tools:` MUST subtract only tools the model can reach on its own. MUST NOT subtract command-gated tools, which an extension activates only from a user command.
 - `gpt.md` replaces only the body; it MUST be self-contained.
 - Absent GPT variants inherit the default body.
 - `gemini.md` is a body-only corrective overlay on the default.
 - Kua Fu/Hou Tu default, GPT, and Gemini routing prose MUST NOT contradict model-visible descriptions in [agent definitions](../agents/AGENTS.md).
 - Preserve the general/complex worker distinction owned by [Jintong](../agents/jintong/default.md) and [Juling](../agents/juling/default.md) across both families; their prompts own the evidence-based routing boundary.
-- Kua Fu/Hou Tu MAY delegate standalone prose to Cangjie; Fu Xi owns plan prose and MUST NOT delegate to Cangjie.
 - Runtime discovers only the active mode's existing skills; bodies load on demand.
 - Kua Fu/Hou Tu families MUST assign workers focused regression and file-local lint/format; parent owns package/global integration after relevant writers finish. Checks sharing mutable databases MUST NOT overlap without established isolation.
 - Parent MUST read changed files, review the full applicable diff, and inspect actual command/scope/output/exit status, NEVER summaries alone. Evidence is reusable only while relevant source/dependencies/configuration/environment/external state remain valid.

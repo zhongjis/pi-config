@@ -9,12 +9,7 @@ Expose native indexed-code tools backed by a per-project CodeGraph MCP subproces
 
 ## Local Contracts
 
-- `codegraph_status` MUST remain inspect-only: no initialization or project mutation.
-- Automatic initialization MUST require a valid project marker and a non-status query.
-- Root discovery MUST remain bounded by the containing git/worktree root.
-- Same-project calls MUST serialize; unrelated project queues remain independent.
-- Timeouts MUST kill hung subprocesses; retries retain the [documented limits](README.md#configuration--requirements).
-- Each project keeps at most one MCP subprocess; it MUST close on idle, `session_shutdown`, auto-init, and any thrown failure so the project daemon can idle out.
+- The per-project MCP subprocess MUST also close on auto-init and any thrown failure so the project daemon can idle out.
 
 ## Work Guidance
 
@@ -25,7 +20,6 @@ Expose native indexed-code tools backed by a per-project CodeGraph MCP subproces
 ## Verification
 
 - From repository root: `pnpm exec vitest run --project unit extensions/codegraph/test/index.test.ts`.
-- Existing tests cover marker gating, status, queueing, and subprocess failure behavior.
 
 ## Child DOX Index
 
