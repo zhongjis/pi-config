@@ -123,3 +123,43 @@ describe("installer theme ownership", () => {
     expect(await readFile(themes, "utf8")).toBe("user-owned\n");
   });
 });
+
+describe("installer agent-graphs and allowlist ownership", () => {
+  const graphs = () => join(home, ".pi", "agent", "agent-graphs");
+  const graphSource = () => join(repo, "agent-graphs");
+
+  beforeEach(async () => {
+    await mkdir(graphSource());
+    await mkdir(join(repo, "test"));
+    await writeFile(join(repo, "AGENTS.md"), "root\n");
+  });
+
+  it("links agent-graphs idempotently and never installs root AGENTS.md or test infrastructure", async () => {
+    await install();
+    await install();
+
+    expect(await readlink(graphs())).toBe(graphSource());
+    const installed = await readdir(join(home, ".pi", "agent"));
+    expect(installed).not.toContain("AGENTS.md");
+    expect(installed).not.toContain("test");
+  });
+
+  it.each(["wrong", "dangling"])("replaces a %s agent-graphs symlink", async (kind) => {
+    const other = join(tempRoot, "other-graphs");
+    if (kind === "wrong") await mkdir(other);
+    await symlink(other, graphs());
+
+    await install();
+
+    expect(await readlink(graphs())).toBe(graphSource());
+  });
+
+  it("refuses a non-symlink agent-graphs destination", async () => {
+    await mkdir(graphs());
+    await writeFile(join(graphs(), "keep.yaml"), "user\n");
+
+    await expect(install()).rejects.toMatchObject({ code: 1, stderr: expect.stringContaining("non-symlink destination") });
+
+    expect(await readFile(join(graphs(), "keep.yaml"), "utf8")).toBe("user\n");
+  });
+});

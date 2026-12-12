@@ -16,7 +16,7 @@ Local Pi theme assets.
 
 ## Verification
 
-- `pnpm exec vitest run --project unit test/install-themes.test.ts` exercises installation in a temporary repo and HOME without dependency installs.
+- `pnpm exec vitest run --project unit test/install.test.ts` exercises installation in a temporary repo and HOME without dependency installs.
 
 ## Child DOX Index
 
