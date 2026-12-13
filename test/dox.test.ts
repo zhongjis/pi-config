@@ -30,15 +30,21 @@ function relativeLinks(file: string): string[] {
 }
 
 describe("DOX hierarchy", () => {
-  it.each(docs.filter((doc) => doc !== "AGENTS.md"))("%s is listed in its nearest parent's Child DOX Index", (doc) => {
-    const parent = nearestParentDoc(doc);
-    expect(parent).toBeDefined();
-    const link = relative(dirname(parent as string), doc);
-    expect(childIndex(parent as string), `Add [${link}](${link}) to ${parent} Child DOX Index`).toContain(`(${link})`);
+  it("lists each child in its nearest parent's Child DOX Index", () => {
+    expect(docs).toContain("AGENTS.md");
+    for (const doc of docs) {
+      if (doc === "AGENTS.md") continue;
+      const parent = nearestParentDoc(doc);
+      if (!parent) throw new Error(`Missing parent for ${doc}`);
+      const link = relative(dirname(parent), doc);
+      expect.soft(childIndex(parent), `Add [${link}](${link}) to ${parent} Child DOX Index`).toContain(`(${link})`);
+    }
   });
 
-  it.each(markdown)("%s has no broken relative links", (file) => {
-    const broken = relativeLinks(file).filter((target) => !existsSync(resolve(ROOT, dirname(file), decodeURI(target))));
-    expect(broken).toEqual([]);
+  it("checks relative links in every tracked Markdown file outside fixtures", () => {
+    for (const file of markdown) {
+      const broken = relativeLinks(file).filter((target) => !existsSync(resolve(ROOT, dirname(file), decodeURI(target))));
+      expect.soft(broken, file).toEqual([]);
+    }
   });
 });

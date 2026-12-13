@@ -20,6 +20,7 @@
  * exactly as in production.
  */
 
+import { beforeAll } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as os from "node:os";
@@ -46,6 +47,13 @@ import type {
 	ToolResultRecord,
 	Turn,
 } from "./types.js";
+
+// Pi caches extension factories by cwd. Reuse the path only after the previous session removes its files.
+let sessionRoot: string;
+beforeAll(() => {
+	sessionRoot = fs.mkdtempSync(path.join(os.tmpdir(), "pi-faux-harness-"));
+	return () => fs.rmSync(sessionRoot, { recursive: true, force: true });
+});
 
 // Re-export the DSL builders + types so tests can import everything the upstream
 // `@marcfargas/pi-test-harness` module exposed from this single entrypoint.
@@ -144,7 +152,8 @@ function assertMockWrappersIntact(session: object, mockTools: Record<string, Moc
 export async function createTestSession(options: TestSessionOptions = {}): Promise<TestSession> {
 	const propagateErrors = options.propagateErrors ?? true;
 	const ownsTmpDir = !options.cwd;
-	const cwd = options.cwd ?? fs.mkdtempSync(path.join(os.tmpdir(), "pi-faux-harness-"));
+	const project = path.join(sessionRoot, "project");
+	const cwd = options.cwd ?? (fs.existsSync(project) ? fs.mkdtempSync(path.join(sessionRoot, "other-")) : project);
 
 	// Ensure cwd exists
 	if (!fs.existsSync(cwd)) {
@@ -289,6 +298,7 @@ export async function createTestSession(options: TestSessionOptions = {}): Promi
 	modelRegistry.hasConfiguredAuth = () => true;
 	modelRegistry.isUsingOAuth = () => false;
 
+	let disposed = false;
 	const testSession: TestSession = {
 		session,
 		cwd,
@@ -349,6 +359,8 @@ export async function createTestSession(options: TestSessionOptions = {}): Promi
 		 * Dispose the test session, faux runtime, and the temp directory (if owned).
 		 */
 		dispose(): void {
+			if (disposed) return;
+			disposed = true;
 			session.dispose();
 			faux.dispose();
 			if (ownsTmpDir && fs.existsSync(cwd)) {

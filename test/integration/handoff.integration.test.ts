@@ -1,5 +1,5 @@
 import { MODES } from "../../extensions/modes/src/constants.js";
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, beforeAll } from "vitest";
 import {
 	createTestSession,
 	when,
@@ -25,23 +25,14 @@ describe("handoff extension — integration", () => {
 
 	// ── Loading ─────────────────────────────────────────────────
 
-	it("loads without errors", async () => {
+	it("loads and registers /handoff and /handoff:start-work commands", async () => {
 		// createTestSession throws on extension load errors
 		t = await createTestSession({
 			mode: "tui",
 			extensions: [EXTENSION],
 			mockTools: MOCK_TOOLS,
 		});
-
 		expect(t.session).toBeDefined();
-	});
-
-	it("registers /handoff and /handoff:start-work commands", async () => {
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			mockTools: MOCK_TOOLS,
-		});
 
 		const runner = (t.session as any).extensionRunner;
 		expect(runner).toBeDefined();
@@ -97,260 +88,74 @@ describe("handoff extension — integration", () => {
 
 	// ── Direct handoff bridge event flow ────────────────────────
 
-	it("bridge responds to valid handoff:rpc:prepare request", async () => {
+	describe("handoff:rpc:prepare", () => {
 		// Capture the event bus from an inline extension factory
-		let eventBus: { emit: (ch: string, data: unknown) => void; on: (ch: string, handler: (data: unknown) => void) => () => void } | null = null;
+		let eventBus: import("@earendil-works/pi-coding-agent").ExtensionAPI["events"];
 
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [
-				(pi: any) => {
-					eventBus = pi.events;
-				},
-			],
-			mockTools: MOCK_TOOLS,
+		beforeAll(async () => {
+			const bridge = await createTestSession({
+				mode: "tui",
+				extensions: [EXTENSION],
+				extensionFactories: [(pi) => { eventBus = pi.events; }],
+				mockTools: MOCK_TOOLS,
+			});
+			return () => bridge.dispose();
 		});
-
-		expect(eventBus).not.toBeNull();
 
 		// Simulate the bridge request flow that requestDirectHandoffBridge uses
-		const requestId = `test-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
+		function prepare(requestId: string, payload: object) {
+			return new Promise<unknown>((resolve) => {
+				const unsub = eventBus.on(`handoff:rpc:prepare:reply:${requestId}`, (data) => {
+					unsub();
+					resolve(data);
+				});
+				eventBus.emit("handoff:rpc:prepare", { requestId, ...payload });
+			});
+		}
 
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus!.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
+		const request = { sessionFile: "/tmp/test-session.jsonl", goal: "implement the feature", mode: "houtu", summarize: false };
+
+		it("responds to a valid request", async () => {
+			expect(eventBus).toBeDefined();
+			expect(await prepare("test-valid", { request })).toMatchObject({
+				success: true, data: { command: "/handoff:start-work", sessionFile: request.sessionFile },
 			});
 		});
 
-		eventBus!.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-session.jsonl",
-				goal: "implement the feature",
-				mode: "houtu",
-				summarize: false,
-			},
+		it.each([
+			["missing goal", { request: { ...request, goal: "" } }, "Missing handoff goal"],
+			["invalid mode", { request: { ...request, goal: "do the thing", mode: "invalid-mode" } }, "Unknown mode"],
+			["missing request", {}, "Missing handoff bridge request"], // no request
+		] as const)("responds with error for %s", async (id, payload, error) => {
+			expect(await prepare(id, payload)).toMatchObject({ success: false, error: expect.stringContaining(error) });
 		});
 
-		const reply = await replyPromise;
-		expect(reply).toBeDefined();
-		expect(reply.success).toBe(true);
-		expect(reply.data.command).toBe("/handoff:start-work");
-		expect(reply.data.sessionFile).toBe("/tmp/test-session.jsonl");
-	});
-
-	it("bridge responds with error for missing goal", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		const requestId = `test-err-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
+		it("accepts mode aliases (build → kuafu)", async () => {
+			const reply = await prepare("test-alias", {
+				request: { sessionFile: "/tmp/test-alias.jsonl", goal: "build the feature", mode: "build", summarize: true },
 			});
+			expect(reply).toMatchObject({ success: true, data: { command: "/handoff:start-work" } });
 		});
 
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-session.jsonl",
-				goal: "",
-				mode: "houtu",
-				summarize: false,
-			},
-		});
-
-		const reply = await replyPromise;
-		expect(reply.success).toBe(false);
-		expect(reply.error).toContain("Missing handoff goal");
-	});
-
-	it("bridge responds with error for invalid mode", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		const requestId = `test-mode-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
+		it("includes source field when provided", async () => {
+			const reply = await prepare("test-source", {
+				request: { ...request, sessionFile: "/tmp/test-source.jsonl", goal: "execute the plan", source: "modes-extension" },
 			});
+			expect(reply).toMatchObject({ success: true, data: { source: "modes-extension" } });
 		});
 
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-session.jsonl",
-				goal: "do the thing",
-				mode: "invalid-mode",
-				summarize: false,
-			},
-		});
+		// ── Bridge ignores malformed events ─────────────────────────
 
-		const reply = await replyPromise;
-		expect(reply.success).toBe(false);
-		expect(reply.error).toContain("Unknown mode");
-	});
+		it("ignores events without requestId", async () => {
+			// Emit with no requestId — should be silently ignored (no crash)
+			eventBus.emit("handoff:rpc:prepare", { noRequestId: true });
 
-	it("bridge responds with error for missing request", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		const requestId = `test-missing-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
+			// Emit a valid request after to confirm bridge is still alive
+			const reply = await prepare("test-after-bad", {
+				request: { ...request, sessionFile: "/tmp/test-recover.jsonl", goal: "recover", mode: "kuafu" },
 			});
+			expect(reply).toMatchObject({ success: true });
 		});
-
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			// no request
-		});
-
-		const reply = await replyPromise;
-		expect(reply.success).toBe(false);
-		expect(reply.error).toContain("Missing handoff bridge request");
-	});
-
-	it("bridge accepts mode aliases (build → kuafu)", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		const requestId = `test-alias-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
-			});
-		});
-
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-alias.jsonl",
-				goal: "build the feature",
-				mode: "build",
-				summarize: true,
-			},
-		});
-
-		const reply = await replyPromise;
-		expect(reply.success).toBe(true);
-		expect(reply.data.command).toBe("/handoff:start-work");
-	});
-
-	it("bridge includes source field when provided", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		const requestId = `test-source-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
-			});
-		});
-
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-source.jsonl",
-				goal: "execute the plan",
-				mode: "houtu",
-				summarize: false,
-				source: "modes-extension",
-			},
-		});
-
-		const reply = await replyPromise;
-		expect(reply.success).toBe(true);
-		expect(reply.data.source).toBe("modes-extension");
-	});
-
-	// ── Bridge ignores malformed events ─────────────────────────
-
-	it("bridge ignores events without requestId", async () => {
-		let eventBus: any = null;
-
-		t = await createTestSession({
-			mode: "tui",
-			extensions: [EXTENSION],
-			extensionFactories: [(pi: any) => { eventBus = pi.events; }],
-			mockTools: MOCK_TOOLS,
-		});
-
-		// Emit with no requestId — should be silently ignored (no crash)
-		eventBus.emit("handoff:rpc:prepare", { noRequestId: true });
-
-		// Emit a valid request after to confirm bridge is still alive
-		const requestId = `test-after-bad-${Date.now()}`;
-		const replyChannel = `handoff:rpc:prepare:reply:${requestId}`;
-
-		const replyPromise = new Promise<any>((resolve) => {
-			const unsub = eventBus.on(replyChannel, (data: unknown) => {
-				unsub();
-				resolve(data);
-			});
-		});
-
-		eventBus.emit("handoff:rpc:prepare", {
-			requestId,
-			request: {
-				sessionFile: "/tmp/test-recover.jsonl",
-				goal: "recover",
-				mode: "kuafu",
-				summarize: false,
-			},
-		});
-
-		const reply = await replyPromise;
-		expect(reply.success).toBe(true);
 	});
 
 	// ── Prepared handoff resolver ───────────────────────────────

@@ -22,7 +22,7 @@ export async function createFastSession(factories: ExtensionFactory[] = [], head
 	});
 	vi.stubGlobal("fetch", fetchMock);
 	try {
-		const runtime = await ModelRuntime.create({ modelsPath: null, allowModelNetwork: false, authPath: join(cwd, "auth.json"), modelsStorePath: join(cwd, "models.json") });
+		const runtime = await ModelRuntime.create({ modelsPath: null, allowModelNetwork: false, refreshOnCreate: false, authPath: join(cwd, "auth.json"), modelsStorePath: join(cwd, "models.json") });
 		runtime.registerProvider("anthropic", { apiKey: "sk-ant-oat01-local-test", baseUrl: "http://127.0.0.1:1" });
 		await runtime.refresh({ allowNetwork: false });
 		const model = runtime.getModel("anthropic", "claude-opus-4-8");

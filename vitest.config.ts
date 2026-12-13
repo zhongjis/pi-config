@@ -6,6 +6,7 @@ const rootDir = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   test: {
+    experimental: { fsModuleCache: true },
     projects: [
       {
         resolve: {
@@ -52,12 +53,7 @@ export default defineConfig({
           exclude: [
             "**/node_modules/**"
           ],
-          testTimeout: 30_000,
-          server: {
-            deps: {
-              inline: [/@earendil-works/, /@mariozechner/]
-            }
-          }
+          testTimeout: 30_000
         }
       },
       {
@@ -72,12 +68,7 @@ export default defineConfig({
           exclude: [
             "**/node_modules/**"
           ],
-          testTimeout: 30_000,
-          server: {
-            deps: {
-              inline: [/@earendil-works/, /@mariozechner/]
-            }
-          }
+          testTimeout: 30_000
         }
       }
     ]

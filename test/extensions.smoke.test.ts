@@ -108,8 +108,7 @@ describe("extension entrypoints", () => {
   it("registers unique tool names across all extensions", async () => {
     const mock = createMockPi();
 
-    for (const entry of extensionEntries) {
-      const mod = await import(entry);
+    for (const mod of await Promise.all(extensionEntries.map((entry) => import(entry)))) {
       const maybePromise = mod.default(mock.pi as never);
       if (maybePromise && typeof maybePromise === "object" && "then" in maybePromise) {
         await maybePromise;

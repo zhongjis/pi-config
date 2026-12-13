@@ -248,9 +248,10 @@ it("preserves the evaluator repair budget across a restart", async () => {
   expect(spawnAgent).toHaveBeenCalledTimes(0);
 });
 
+let sufficientFixture: ReturnType<typeof execute> | undefined;
 it.each(["child agent", "child prompt", "child schema", "child parent", "child iteration", "child item", "result status", "result attempt", "result output", "result error", "false sufficient", "false partial", "bounds", "items"])("rejects forged v2 %s before replacement or dispatch", async mutation => {
-  const { checkpoints } = await execute(mutation === "false sufficient" ? [more, more] : [enough]);
-  const saved = structuredClone(checkpoints.at(-1));
+  const fixture = mutation === "false sufficient" ? execute([more, more]) : (sufficientFixture ??= execute([enough]));
+  const saved = structuredClone((await fixture).checkpoints.at(-1));
   const state = saved?.state.runtime?.feedback?.research;
   if (!saved?.state.runtime || !state?.terminal) throw new Error("missing fixture");
   const row = state.iterations[0]; const childKey = `${row.work}:item:0`;

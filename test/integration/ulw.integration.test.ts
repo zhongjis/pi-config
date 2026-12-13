@@ -33,23 +33,16 @@ describe("ulw extension — integration", () => {
 
 	// ── Loading ─────────────────────────────────────────────────
 
-	it("loads without errors", async () => {
-		t = await createTestSession({
-			extensions: [ULW_EXTENSION],
-			mockTools: MOCK_TOOLS,
-		});
-		// Extension loaded — no throw
-		expect(t).toBeDefined();
-	});
-
-	// ── Keyword triggers injection ──────────────────────────────
-
 	it("ulw keyword injects a separate ultrawork message and preserves user text", async () => {
 		t = await createTestSession({
 			extensions: [ULW_EXTENSION],
 			mockTools: MOCK_TOOLS,
 		});
 
+		// Extension loaded — no throw
+		expect(t).toBeDefined();
+
+		// ── Keyword triggers injection ──────────────────────────────
 		await t.run(
 			when("ulw list all files", [
 				calls("bash", { command: "ls -la" }),

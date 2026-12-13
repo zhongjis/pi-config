@@ -3,7 +3,6 @@ import { canonical, decision, evaluatorTemplate, type FeedbackIteration, type Fe
 import { prepareFanout } from "./fanout.js";
 import { consumedExecutions } from "./graph-execution.js";
 import { type NestedCheckpoint, validateManifest } from "./graph-instance-id.js";
-import { nestedMaterializations } from "./graph-nested-checkpoint.js";
 import { validateSchedulerState } from "./graph-state-validation.js";
 import type { AgentGraph, BoundedFeedbackNode, FanoutNode, GraphNode, JsonValue } from "./ir.js";
 import type { SchedulerState } from "./scheduler.js";
@@ -12,6 +11,11 @@ import type { ResolutionContext } from "./value-ref.js";
 
 /** Persisted input is untrusted: all checks precede hydration, replacement and dispatch. */
 export function validateGraphRestore(state: SchedulerState, graph: AgentGraph, input: unknown = {}): void {
+  validateRestoreKeys(state, graph, input);
+}
+
+// Collect keys during validation instead of rebuilding every descendant's monitor rows at each level.
+function validateRestoreKeys(state: SchedulerState, graph: AgentGraph, input: unknown = {}): string[] {
   // Only collection candidates defer authored-template checks. The checks below
   // must regenerate every candidate and verify its manifest before restore returns.
   const materializedPrompts = new Set<string>();
@@ -43,6 +47,7 @@ export function validateGraphRestore(state: SchedulerState, graph: AgentGraph, i
       if (Object.entries(instance).some(([field, value]) => !isDeepStrictEqual(Reflect.get(child, field), value))) throw new TypeError("Invalid child collection provenance");
     });
   }
+  const keys = runtime.manifest.map(row => `${runtime.runId}/${row.instanceId}`);
   const ordinals = new Set(runtime.manifest.map(row => row.ordinal));
   if (runtime.nested !== undefined && (!runtime.nested || typeof runtime.nested !== "object" || Array.isArray(runtime.nested))) throw new TypeError("Invalid nested checkpoints");
   for (const [key, nested] of Object.entries(runtime.nested ?? {})) {
@@ -56,10 +61,10 @@ export function validateGraphRestore(state: SchedulerState, graph: AgentGraph, i
       const invocation = typeof childRunId === "string" && childRunId.startsWith(prefix) ? Number(childRunId.slice(prefix.length)) : 0;
       if (!checkpoint || graph.nodes[key]?.type !== "graph" || !parent || !Number.isSafeInteger(invocation) || invocation <= previousInvocation || invocation > (state.nodes[key]?.attempt ?? 0) || !checkpoint.ordinals || typeof checkpoint.ordinals !== "object" || Array.isArray(checkpoint.ordinals)) throw new TypeError("Invalid nested checkpoint ownership");
       previousInvocation = invocation;
-      validateGraphRestore(checkpoint.state, checkpoint.graph, checkpoint.input);
+      const childKeys = validateRestoreKeys(checkpoint.state, checkpoint.graph, checkpoint.input);
       if (checkpoint !== nested && (checkpoint.previous?.length || (!checkpoint.state.runtime?.cancelled && Object.values(checkpoint.state.nodes).some(run => run.status === "pending" || run.status === "running")))) throw new TypeError("Nonterminal nested invocation history");
-      const rows = nestedMaterializations(checkpoint.graph, checkpoint.state);
-      if (Object.keys(checkpoint.ordinals).length !== rows.length || rows.some(row => !Object.hasOwn(checkpoint.ordinals, row.key))) throw new TypeError("Incomplete nested ordinal mapping");
+      if (Object.keys(checkpoint.ordinals).length !== childKeys.length || childKeys.some(key => !Object.hasOwn(checkpoint.ordinals, key))) throw new TypeError("Incomplete nested ordinal mapping");
+      for (const childKey of childKeys) keys.push(childKey);
       for (const ordinal of Object.values(checkpoint.ordinals)) {
         if (!Number.isSafeInteger(ordinal) || ordinal < 0 || ordinals.has(ordinal)) throw new TypeError("Duplicate materialization ordinal");
         ordinals.add(ordinal);
@@ -167,6 +172,7 @@ export function validateGraphRestore(state: SchedulerState, graph: AgentGraph, i
     if (feedback.terminal) validateTerminal({ state, graph, key, feedback, node, next, context });
     else if (!feedback.active && !feedback.intent) throw new TypeError("Feedback checkpoint has no continuation or terminal");
   }
+  return keys;
 }
 
 function validateTerminal({ state, graph, key, feedback, node, next, context }: { state: SchedulerState; graph: AgentGraph; key: string; feedback: FeedbackState; node: BoundedFeedbackNode; next: ReturnType<typeof feedbackContinuation> | undefined; context: ResolutionContext }): void {

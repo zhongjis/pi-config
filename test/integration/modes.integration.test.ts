@@ -460,7 +460,8 @@ describe("modes + subagents agent roster — integration", () => {
 			});
 			return undefined;
 		};
-		t = await createTestSession({ extensions, fauxResponseRouter: capture });
+		const extensionFactories = await Promise.all(extensions.map(async (entry) => (await import(entry)).default));
+		t = await createTestSession({ extensionFactories, fauxResponseRouter: capture });
 		const listedDescription: string = t.session.extensionRunner.getToolDefinition("subagent").description;
 		expect(rosterRows(listedDescription).length).toBeGreaterThan(0);
 

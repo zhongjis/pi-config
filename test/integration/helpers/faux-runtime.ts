@@ -57,6 +57,7 @@ export async function createFauxModelRuntime(
 	const modelRuntime = await ModelRuntime.create({
 		modelsPath: null,
 		allowModelNetwork: false,
+		refreshOnCreate: false,
 		authPath: join(authDir, "auth.json"),
 		modelsStorePath: join(authDir, "models-store.json"),
 	});

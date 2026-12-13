@@ -18,7 +18,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { fauxAssistantMessage, fauxText, fauxToolCall, getCurrentTools } from "@earendil-works/pi-ai";
 import type { AgentSession } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { extensionIdsForPath } from "../../lib/active-tools.js";
 import { openSession } from "../src/agent-runner.js";
 import { registerAgents } from "../src/agent-types.js";
@@ -35,7 +35,7 @@ const PROJECT_ROOT = path.resolve(__dirname, "../../..");
 const SUBAGENT_SOURCE = path.join(PROJECT_ROOT, "extensions/subagents/src/index.ts");
 const CEILING = "subagent_tool_ceiling";
 
-let testCwd = "";
+let testCwd: string;
 let previousAgentDir: string | undefined;
 let agentsDir = "";
 let extensionsDir = "";
@@ -46,8 +46,6 @@ function makePi() {
 }
 
 function installRuntimeFixtures(): void {
-	// Real path: Pi resolves the fixture's relative import from the realpath (macOS /var -> /private/var).
-	testCwd = realpathSync(mkdtempSync(path.join(tmpdir(), "pi-subagent-tool-access-")));
 	previousAgentDir = process.env.PI_CODING_AGENT_DIR;
 	const agentDir = path.join(testCwd, "agent-dir");
 	process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -123,8 +121,7 @@ function cleanupRuntimeFixtures(): void {
 	}
 	previousAgentDir = undefined;
 
-	if (testCwd) rmSync(testCwd, { recursive: true, force: true });
-	testCwd = "";
+	rmSync(testCwd, { recursive: true, force: true });
 	agentsDir = "";
 	extensionsDir = "";
 }
@@ -137,6 +134,14 @@ function writeAgent(name: string, frontmatter: string): void {
 describe("subagent tool access — e2e (real pi-mono session + hermetic fixtures)", () => {
 	let fauxRuntime: FauxModelRuntime;
 	const sessions: AgentSession[] = [];
+
+	// Pi caches extension factories by cwd. Rebuild the files and session at the same path for each case.
+	beforeAll(() => {
+		// Real path: Pi resolves the fixture's relative import from the realpath (macOS /var -> /private/var).
+		const fixtureRoot = realpathSync(mkdtempSync(path.join(tmpdir(), "pi-subagent-tool-access-")));
+		testCwd = path.join(fixtureRoot, "project");
+		return () => rmSync(fixtureRoot, { recursive: true, force: true });
+	});
 
 	beforeEach(async () => {
 		installRuntimeFixtures();

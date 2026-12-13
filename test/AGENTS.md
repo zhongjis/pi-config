@@ -14,6 +14,7 @@ Shared test harness, smoke coverage, fixtures, stubs, and runtime integration te
 - You MUST follow the [testing guide](../docs/guides/testing/README.md).
 - Unit tests use local Pi stubs; integration tests use real packages.
 - Repository testing infrastructure stays outside runtime installation.
+- [Vitest](../vitest.config.ts) caches transformed modules on disk. Every run still executes each selected test in its isolated file worker.
 - Smoke coverage checks loading and registration, not behavioral correctness.
 - [setup-git-env.ts](setup-git-env.ts) MUST stay in every Vitest project's `setupFiles` so fixture git commands never touch the host repository.
 

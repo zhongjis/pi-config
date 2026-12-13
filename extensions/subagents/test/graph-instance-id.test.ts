@@ -135,6 +135,11 @@ it("reserves and restores every three-level nested ordinal before publishing row
   const spawnAgent = vi.fn();
   await runGraph(top, {}, { runId: "nested-depth", restore: saved, loadGraph: name => name === "middle" ? middle : leaf, host: { spawnAgent }, onCheckpoint: (state, effective) => validateGraphRestore(state, effective) });
   expect(spawnAgent).not.toHaveBeenCalled();
+
+  const descendant = rows[1].key;
+  nested.ordinals.forged = nested.ordinals[descendant];
+  delete nested.ordinals[descendant];
+  expect(() => validateGraphRestore(saved, top)).toThrow(/Incomplete nested ordinal mapping/);
 });
 
 it("does not mistake inherited object names for restored nested ownership", async () => {

@@ -27,6 +27,7 @@ export async function createFauxModelRuntime(
   const modelRuntime = await ModelRuntime.create({
     modelsPath: null,
     allowModelNetwork: false,
+    refreshOnCreate: false,
   });
   modelRuntime.registerNativeProvider(faux.provider);
   await modelRuntime.refresh({ allowNetwork: false });

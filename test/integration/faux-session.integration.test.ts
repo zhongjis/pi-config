@@ -1,3 +1,5 @@
+import { existsSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { Type } from "typebox";
 import { createTestSession, says, when, type TestSession } from "./helpers/faux-session.js";
@@ -8,6 +10,24 @@ describe("faux-session tool registry mocks", () => {
 	afterEach(() => {
 		for (const session of sessions) session.dispose();
 		sessions.length = 0;
+	});
+
+	it("reuses only a disposed session’s empty workspace", async () => {
+		const first = await createTestSession();
+		sessions.push(first);
+		const marker = join(first.cwd, "marker");
+		writeFileSync(marker, "first");
+		const second = await createTestSession();
+		sessions.push(second);
+		expect(second.cwd).not.toBe(first.cwd);
+
+		first.dispose();
+		const next = await createTestSession();
+		sessions.push(next);
+		expect(next.cwd).toBe(first.cwd);
+		expect(existsSync(marker)).toBe(false);
+		first.dispose();
+		expect(existsSync(next.cwd)).toBe(true);
 	});
 
 	it("rejects when an extension rebuilds the tool registry during the turn", async () => {

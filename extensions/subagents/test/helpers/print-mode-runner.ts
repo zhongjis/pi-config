@@ -328,7 +328,9 @@ export async function runPrintMode(options: RunPrintModeOptions): Promise<PrintM
   const loader = new DefaultResourceLoader({
     cwd,
     agentDir,
-    additionalExtensionPaths: [EXTENSION_PATH],
+    ...(fauxRuntime
+      ? { extensionFactories: [(await import("../../src/index.js")).default] }
+      : { additionalExtensionPaths: [EXTENSION_PATH] }),
     systemPromptOverride: () => options.systemPrompt ?? DEFAULT_SYSTEM_PROMPT,
     appendSystemPromptOverride: () => [],
     noPromptTemplates: true,

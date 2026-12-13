@@ -32,11 +32,14 @@ describe("task finish continuation in real Pi", () => {
 		rmSync(agentDir, { recursive: true, force: true });
 	});
 
-	it("starts another model run after a clean finish and allows task completion", async () => {
+	it("waits for an explicit follow-up before completing an unfinished task", async () => {
 		session = await createTestSession({ extensions: [TASKS_EXTENSION] });
 		await session.run(when("Create the task and verify the output.", [
 			createTask(),
 			says("Work stopped before verification."),
+		]));
+		expect(customMessages(session)).toHaveLength(0);
+		await session.run(when("Continue verification.", [
 			calls("Task", { op: "update", tasks: [{ taskId: "1", status: "in_progress" }] }),
 			calls("Task", { op: "update", tasks: [{ taskId: "1", status: "completed" }] }),
 			says("Verification finished."),
@@ -45,22 +48,25 @@ describe("task finish continuation in real Pi", () => {
 
 		expect(session.events.toolResultsFor("Task")).toHaveLength(3);
 		expect(session.events.toolResultsFor("Task").every((result) => !result.isError)).toBe(true);
-		expect(customMessages(session)).toHaveLength(1);
+		expect(customMessages(session)).toHaveLength(0);
 	});
 
-	it("stops after an unchanged nudged run instead of looping", async () => {
+	it("stays idle after an explicit follow-up makes no progress", async () => {
 		session = await createTestSession({ extensions: [TASKS_EXTENSION] });
 		await session.run(when("Create a task, then attempt the work.", [
 			createTask(),
 			says("Stopped early."),
+		]));
+		expect(customMessages(session)).toHaveLength(0);
+		await session.run(when("List the remaining tasks.", [
 			calls("Task", { op: "list" }),
 			says("No progress."),
 		]));
 		await session.session.waitForIdle();
 
 		expect(session.events.toolResultsFor("Task")).toHaveLength(2);
-		expect(customMessages(session).filter((message) => !message.display)).toHaveLength(1);
-		expect(customMessages(session).filter((message) => message.display)).toHaveLength(1);
+		expect(session.events.toolResultsFor("Task").every((result) => !result.isError)).toBe(true);
+		expect(customMessages(session)).toHaveLength(0);
 	});
 
 	it("preserves the host child-agent exclusion at settlement", async () => {
