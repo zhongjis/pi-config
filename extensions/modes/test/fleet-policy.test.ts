@@ -70,4 +70,15 @@ describe("fleet frontmatter policy", () => {
     }
     if (config.preloadSkills.includes("programming")) expect(config.delegationRules).toEqual([]);
   });
+
+  it.each(names("agents"))("agents/%s: system_instructions prompt mode and tool-providing extensions only", (name) => {
+    const config = load("agents", name);
+    const loads = (id: string) => delegates(config.extensionRules, id);
+    expect(config.promptMode, "custom Subagents inherit AGENTS.md without parent identity").toBe("system_instructions");
+    expect(loads("filter-outputs")).toBe(true);
+    for (const id of ["smart-tool-guards", "session-local", "fast"]) expect(loads(id), `${id} is runner-injected`).toBe(false);
+    const allowed = resolveToolAccess(config.toolRules, [{ name: "bash", extensionIds: [] }], { allowNesting: true }).allowed;
+    if (allowed.has("bash")) for (const id of ["better-bash-tool", "rtk", "direnv"]) expect(loads(id), `bash needs ${id}`).toBe(true);
+    if (loads("pi-web-access")) expect(loads("profiles"), "external research tools need profiles").toBe(true);
+  });
 });
