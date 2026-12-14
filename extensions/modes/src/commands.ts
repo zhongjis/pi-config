@@ -33,14 +33,14 @@ async function switchModeCommand(
 export function registerModeCommands(pi: ExtensionAPI, state: ModeStateManager): void {
 	// CLI flag
 	pi.registerFlag("mode", {
-		description: "Agent mode: kuafu (build), fuxi (plan), houtu (execute)",
+		description: "Agent mode: kuafu (build)",
 		type: "string",
 		default: "kuafu",
 	});
 
 	// /mode command
 	pi.registerCommand("mode", {
-		description: "Switch agent mode (kuafu/fuxi/houtu)",
+		description: "Switch agent mode",
 		getArgumentCompletions: (prefix) => {
 			const query = prefix.trim().toLowerCase();
 			const filtered = MODES
@@ -121,7 +121,7 @@ export function registerModeCommands(pi: ExtensionAPI, state: ModeStateManager):
 		},
 	});
 
-	// /mode:fuxi, /mode:houtu, /mode:kuafu (+ aliases)
+	// Canonical mode commands (+ aliases)
 	for (const mode of MODES) {
 		pi.registerCommand(`mode:${mode}`, {
 			description: `Switch to ${mode} mode`,
@@ -139,7 +139,7 @@ export function registerModeCommands(pi: ExtensionAPI, state: ModeStateManager):
 		});
 	}
 
-	// Bare word input: typing "fuxi" transforms to /mode:fuxi
+	// Bare word input: typing "build" transforms to /mode:kuafu
 	pi.on("input", async (event) => {
 		const trimmed = event.text.trim().toLowerCase();
 		const resolved = MODE_ALIASES[trimmed] ?? (MODES.includes(trimmed as Mode) ? (trimmed as Mode) : null);

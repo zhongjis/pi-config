@@ -40,10 +40,10 @@ describe("registerModeCommands", () => {
 		const modeCommand = mock.commands.get("mode");
 		expect(modeCommand).toBeDefined();
 
-		const select = vi.fn(async (_title: string, items: string[]) => items[2]);
+		const select = vi.fn(async (_title: string, items: string[]) => items[0]);
 		await modeCommand?.handler("", { ui: { select } });
 
-		expect(state.switchMode).toHaveBeenCalledWith("houtu", { ui: { select } });
+		expect(state.switchMode).toHaveBeenCalledWith("kuafu", { ui: { select } });
 	});
 
 	it("terminally reloads resource-changing prompt switches and asks for resubmission", async () => {
@@ -56,11 +56,11 @@ describe("registerModeCommands", () => {
 		};
 
 		registerModeCommands(mock.pi as never, state as unknown as ModeStateManager);
-		const command = mock.commands.get("mode:fuxi");
+		const command = mock.commands.get("mode:build");
 
-		await command?.handler("draft next plan", { ui: { notify, select: vi.fn() }, reload });
+		await command?.handler("continue next task", { ui: { notify, select: vi.fn() }, reload });
 
-		expect(state.switchMode).toHaveBeenCalledWith("fuxi", expect.any(Object));
+		expect(state.switchMode).toHaveBeenCalledWith("kuafu", expect.any(Object));
 		expect(reload).toHaveBeenCalledTimes(1);
 		expect(mock.pi.sendUserMessage).not.toHaveBeenCalled();
 		expect(notify).toHaveBeenCalledWith(expect.stringContaining("resubmit"), "info");
@@ -75,7 +75,7 @@ describe("registerModeCommands", () => {
 		};
 
 		registerModeCommands(mock.pi as never, state as unknown as ModeStateManager);
-		const command = mock.commands.get("mode:houtu");
+		const command = mock.commands.get("mode:kuafu");
 
 		await command?.handler("continue existing task", { ui: { notify: vi.fn(), select: vi.fn() }, reload });
 

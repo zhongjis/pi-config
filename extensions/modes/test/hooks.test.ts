@@ -27,30 +27,12 @@ vi.mock("../src/config-loader.js", () => ({
 	loadAgentConfig: () => ({ body: "", toolRules: [] }),
 }));
 
-vi.mock("../src/plannotator.js", () => ({
-	recoverPlanReview: vi.fn(async () => {}),
-}));
-
-vi.mock("../src/plan-storage.js", () => ({
-	LOCAL_PLAN_URI: "local://PLAN.md",
-	LOCAL_DRAFT_URI: "local://DRAFT.md",
-	getLocalPlanPath: () => "/tmp/PLAN.md",
-	getLocalDraftPath: () => "/tmp/DRAFT.md",
-	readLocalPlanFile: vi.fn(async () => "# Plan\n\n- item"),
-	derivePlanTitleFromMarkdown: vi.fn((content: string) => {
-		const match = content.match(/^\s{0,3}#\s+(.+?)\s*$/mu);
-		return match ? match[1].trim() : undefined;
-	}),
-	hydratePlanState: vi.fn(async () => undefined),
-}));
-
 import { parseAccessRules } from "../../lib/active-tools.js";
 import smartToolGuards from "../../smart-tool-guards/index.js";
 import { MODE_TOOL_CEILING_NAME } from "../src/constants.js";
 import modesExtension from "../src/index.js";
 import { registerModeGuardScope, registerModeHooks } from "../src/hooks.js";
 import { ModeStateManager } from "../src/mode-state.js";
-import type { Mode } from "../src/types.js";
 
 type MockTool = { name: string; exposure?: string; sourceInfo?: { path: string } };
 type MockToolDefinition = {
@@ -155,37 +137,36 @@ function toolRules(text: string) {
 	return parseAccessRules("tools", text).rules;
 }
 
-type TestMode = "kuafu" | "fuxi" | "houtu";
 
 function beforeAgentStartEvent(systemPrompt: string, sections: Record<string, string> = {}) {
 	return { type: "before_agent_start", prompt: "", systemPrompt, systemPromptOptions: { sections } };
 }
 
 describe("mode hooks", () => {
-	it.each(["unknown", "", null, undefined, 42, {}, []])(
+	it.each(["fuxi", "unknown", "", null, undefined, 42, {}, []])(
 		"discards invalid saved mode %j and its associated state", async (mode: unknown) => {
 			const mock = createMockPi();
 			const state = new ModeStateManager(mock.pi as never);
+			state.modelOverride = "previous/model";
+			state.thinkingOverride = "low";
+			state.setAwaitingUserAction({ kind: "previous-input" });
 			registerModeHooks(mock.pi as never, state);
 			await mock.fire("session_start", {}, {
 				hasUI: false, ui: { setStatus: vi.fn() },
 				modelRegistry: { getAll: () => [], getAvailable: () => [] },
 				sessionManager: { getSessionId: () => "invalid-mode", getEntries: () => [{
 					type: "custom", customType: "agent-mode", data: { mode, modelOverride: "stale/model",
-						planTitle: "stale", planTitleSource: "cached-state", planContent: "stale",
-						planReviewId: "stale", planReviewPending: true, planReviewApproved: true,
-						planReviewFeedback: "stale", awaitingUserAction: { kind: "plannotator-review" } },
+						thinkingOverride: "high", awaitingUserAction: { kind: "external-input" } },
 				}] },
 			});
 			expect(state.currentMode).toBe("kuafu");
-			for (const value of [state.modelOverride, state.planTitle, state.planTitleSource, state.planContent,
-				state.pendingPlanReviewId, state.planReviewFeedback, state.awaitingUserAction]) expect(value).toBeUndefined();
-			expect(state.planReviewPending).toBe(false);
-			expect(state.planReviewApproved).toBe(false);
+			expect(state.modelOverride).toBeUndefined();
+			expect(state.thinkingOverride).toBeUndefined();
+			expect(state.awaitingUserAction).toBeUndefined();
 		},
 	);
 
-	it.each([undefined, "kuafu", "houtu", "execute", "invalid"] )(
+	it.each([undefined, "kuafu", "build", "invalid"])(
 		"preserves CLI precedence and valid saved state with flag %j", async (flag: string | undefined) => {
 			const mock = createMockPi();
 			vi.spyOn(mock.pi, "getFlag").mockImplementation(() => flag as never);
@@ -195,37 +176,36 @@ describe("mode hooks", () => {
 				hasUI: false, ui: { setStatus: vi.fn() },
 				modelRegistry: { getAll: () => [], getAvailable: () => [] },
 				sessionManager: { getSessionId: () => "valid-mode", getEntries: () => [{
-					type: "custom", customType: "agent-mode", data: { mode: "fuxi", modelOverride: "saved/model",
-						planReviewId: "review", planReviewPending: true, planContent: "plan" },
+					type: "custom", customType: "agent-mode", data: { mode: "kuafu", modelOverride: "saved/model",
+						awaitingUserAction: { kind: "external-input", suppressContinuationReminder: true } },
 				}] },
 			});
 			const restores = !flag || flag === "kuafu";
-			expect(state.currentMode).toBe(restores ? "fuxi" : flag === "invalid" ? "kuafu" : "houtu");
+			expect(state.currentMode).toBe("kuafu");
 			expect(state.modelOverride).toBe(restores ? "saved/model" : undefined);
-			expect(state.pendingPlanReviewId).toBe(restores ? "review" : undefined);
-			expect(state.planReviewPending).toBe(restores);
-			expect(state.planContent).toBe(restores ? "plan" : undefined);
+			const awaitingUserAction = restores ? { kind: "external-input", suppressContinuationReminder: true } : undefined;
+			expect(state.awaitingUserAction).toEqual(awaitingUserAction);
+			expect(mock.pi.appendEntry).toHaveBeenCalledWith("agent-mode", expect.objectContaining({ awaitingUserAction }));
 		},
 	);
 	it("restores the saved mode past a missing trailing entry slot", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
 		registerModeHooks(mock.pi as never, state);
-		const entries: unknown[] = [{ type: "custom", customType: "agent-mode", data: { mode: "fuxi" } }];
+		const entries: unknown[] = [{ type: "custom", customType: "agent-mode", data: { mode: "kuafu", modelOverride: "saved/model" } }];
 		entries.length = 2;
 		await mock.fire("session_start", {}, {
 			hasUI: false, ui: { setStatus: vi.fn() },
 			modelRegistry: { getAll: () => [], getAvailable: () => [] },
 			sessionManager: { getSessionId: () => "sparse", getEntries: () => entries },
 		});
-		expect(state.currentMode).toBe("fuxi");
+		expect(state.modelOverride).toBe("saved/model");
 	});
 
 	it("publishes the mode body as the modes prompt section during before_agent_start", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["fuxi:default"] = { body: "Fu Xi prompt", toolRules: [] };
+		state.cachedConfigs["kuafu:default"] = { body: "Mode fixture", toolRules: [] };
 
 		registerModeHooks(mock.pi as never, state);
 
@@ -233,7 +213,7 @@ describe("mode hooks", () => {
 		const [result] = await mock.fire("before_agent_start", event, { hasUI: false });
 		expect(result).toBeUndefined();
 		expect(event.systemPrompt).toBe("Base prompt");
-		expect(event.systemPromptOptions.sections).toEqual({ other: "kept", modes: "Fu Xi prompt" });
+		expect(event.systemPromptOptions.sections).toEqual({ other: "kept", modes: "Mode fixture" });
 	});
 
 	it("drops fully denied MCP servers from mcp_servers and keeps allowed ones", async () => {
@@ -268,7 +248,6 @@ describe("mode hooks", () => {
 	it("sets no modes section in subagent sessions", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.cachedConfigs["kuafu:default"] = { body: "Kua Fu build prompt", toolRules: [] };
 		registerModeHooks(mock.pi as never, state);
 
 		const event = beforeAgentStartEvent("Base");
@@ -280,31 +259,11 @@ describe("mode hooks", () => {
 		expect(event.systemPromptOptions.sections).toEqual({});
 	});
 
-	it("blocks plan-mode writes outside local://PLAN.md", async () => {
+
+	it("blocks guarded Bash when smart guard capability is not registered", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["fuxi:default"] = { body: "", toolRules: toolRules("+@all") };
-
-		registerModeHooks(mock.pi as never, state);
-
-		const [result] = await mock.fire(
-			"tool_call",
-			{ toolName: "write", input: { path: "src/app.ts" } },
-			{ sessionManager: { getSessionId: () => "session-1" } },
-		);
-
-		expect(result).toMatchObject({
-			block: true,
-			reason: expect.stringContaining("local://PLAN.md"),
-		});
-	});
-
-	it("blocks Fu Xi bash when smart guard capability is not registered", async () => {
-		const mock = createMockPi();
-		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["fuxi:default"] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
+		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
 
 		registerModeHooks(mock.pi as never, state);
 		const [result] = await mock.fire(
@@ -319,11 +278,10 @@ describe("mode hooks", () => {
 		});
 	});
 
-	it("passes Fu Xi bash to smart guard when capability is registered", async () => {
+	it("passes guarded Bash to smart guard when capability is registered", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["fuxi:default"] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
+		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
 		registerGuardCapability(mock.pi as never, SMART_TOOL_GUARDS_BASH_GUARD_CAPABILITY);
 
 		registerModeHooks(mock.pi as never, state);
@@ -336,20 +294,19 @@ describe("mode hooks", () => {
 		expect(result).toBeUndefined();
 	});
 
-	it.each(["fuxi", "kuafu", "houtu"] as const)("follows smart_guard config in %s rather than the mode name", async (mode: Mode) => {
+	it("follows smart_guard config changes", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = mode;
-		state.cachedConfigs[`${mode}:default`] = { body: "", toolRules: toolRules("+@all") };
+		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: toolRules("+@all") };
 		registerModeGuardScope(mock.pi as never, state);
 		registerModeHooks(mock.pi as never, state);
 		const event = { type: "tool_call", toolCallId: "scope-call", toolName: "bash", input: { command: "pwd" } };
 		expect(await evaluateGuardScope(mock.pi as never, event as never, {} as never)).toEqual({ decision: "abstain" });
 		expect(await mock.fire("tool_call", event, {})).toEqual([undefined]);
 
-		state.cachedConfigs[`${mode}:default`] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
+		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: toolRules("+@all"), smartGuard: "bash-read-only-v1" };
 		expect(await evaluateGuardScope(mock.pi as never, event as never, {} as never)).toMatchObject({
-			decision: "guard", activeScopes: [{ id: `modes:${mode}`, profile: "bash-read-only-v1" }],
+			decision: "guard", activeScopes: [{ id: "modes:kuafu", profile: "bash-read-only-v1" }],
 		});
 		expect(await mock.fire("tool_call", event, {})).toEqual([{
 			block: true, reason: expect.stringMatching(/smart guard.*not registered/i),
@@ -365,7 +322,7 @@ describe("mode hooks", () => {
 	});
 
 	it.each(["modes-first", "smart-tool-guards-first"] as const)(
-		"keeps one guard decision across %s registration, repeats, and mode switches",
+		"keeps one guard decision across %s registration, repeats, and config changes",
 		async (order: "modes-first" | "smart-tool-guards-first") => {
 			const mock = createMockPi();
 			const state = new ModeStateManager(mock.pi as never);
@@ -380,8 +337,7 @@ describe("mode hooks", () => {
 			smartToolGuards(mock.pi as never);
 			registerMode();
 
-			state.currentMode = "fuxi";
-			state.cachedConfigs["fuxi:default"] = { body: "", toolRules: [], smartGuard: "bash-read-only-v1" };
+			state.cachedConfigs["kuafu:default"] = { body: "", toolRules: [], smartGuard: "bash-read-only-v1" };
 			expect(await evaluateGuardScope(mock.pi as never, {
 				type: "tool_call",
 				toolCallId: "scope-call",
@@ -390,9 +346,9 @@ describe("mode hooks", () => {
 			} as never, {} as never)).toEqual({
 				decision: "guard",
 				activeScopes: [{
-					id: "modes:fuxi",
+					id: "modes:kuafu",
 					profile: "bash-read-only-v1",
-					reason: "Fuxi plan mode requires read-only Bash.",
+					reason: "Mode kuafu requires read-only Bash.",
 				}],
 			});
 			const guarded = await mock.fire(
@@ -403,12 +359,12 @@ describe("mode hooks", () => {
 			expect(guarded.filter((result) => result !== undefined)).toEqual([{
 				block: true,
 				reason: [
-					"[Smart Guard][BLOCK][source=policy][profile=bash-read-only-v1][scope=modes:fuxi]",
-					"Bash not run: Read-only policy matched: filesystem-mutation. Guard active: Fuxi plan mode requires read-only Bash. Agent capability restriction: this agent is not authorized to run this Bash action; this does not establish a project-wide lack of access. Report the capability limitation and that the command was not executed.",
+					"[Smart Guard][BLOCK][source=policy][profile=bash-read-only-v1][scope=modes:kuafu]",
+					"Bash not run: Read-only policy matched: filesystem-mutation. Guard active: Mode kuafu requires read-only Bash. Agent capability restriction: this agent is not authorized to run this Bash action; this does not establish a project-wide lack of access. Report the capability limitation and that the command was not executed.",
 				].join("\n"),
 			}]);
 
-			state.currentMode = "houtu";
+			state.cachedConfigs["kuafu:default"] = { body: "", toolRules: [] };
 			expect(await mock.fire(
 				"tool_call",
 				{ type: "tool_call", toolCallId: "call-2", toolName: "bash", input: { command: "rm out" } },
@@ -419,40 +375,24 @@ describe("mode hooks", () => {
 
 
 
-	it("switching mode replaces the modes section content", async () => {
+	it("reapplying a config replaces the modes section content", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["fuxi:default"] = { body: "Fu Xi planning prompt", toolRules: [] };
-		state.cachedConfigs["kuafu:default"] = { body: "Kua Fu build prompt", toolRules: [] };
+		state.cachedConfigs["kuafu:default"] = { body: "Initial mode fixture", toolRules: [] };
 
 		registerModeHooks(mock.pi as never, state);
 
 		const sections: Record<string, string> = { other: "kept" };
 		await mock.fire("before_agent_start", beforeAgentStartEvent("Base", sections), { hasUI: false });
-		expect(sections.modes).toBe("Fu Xi planning prompt");
+		expect(sections.modes).toBe("Initial mode fixture");
 
-		state.currentMode = "kuafu";
+		state.cachedConfigs["kuafu:default"] = { body: "Updated mode fixture", toolRules: [] };
 		await mock.fire("before_agent_start", beforeAgentStartEvent("Base", sections), { hasUI: false });
-		expect(sections.modes).toBe("Kua Fu build prompt");
+		expect(sections.modes).toBe("Updated mode fixture");
 		expect(sections.other).toBe("kept");
 	});
 
 
-	it("rebinds activeCtx on session_start and session_tree", async () => {
-		const mock = createMockPi();
-		const state = new ModeStateManager(mock.pi as never);
-		registerModeHooks(mock.pi as never, state);
-
-		const switchCtx = { sessionManager: { getSessionId: () => "switch", getSessionFile: () => "/tmp/subagent-sessions/session.jsonl", getEntries: () => [] } };
-		const treeCtx = { sessionManager: { getSessionId: () => "tree" } };
-
-		await mock.fire("session_start", { reason: "new" }, switchCtx);
-		expect(state.activeCtx).toBe(switchCtx as never);
-
-		await mock.fire("session_tree", {}, treeCtx);
-		expect(state.activeCtx).toBe(treeCtx as never);
-	});
 
 	it("empty-editor Tab submits the next /mode through the editor command path", async () => {
 		const mock = createMockPi();
@@ -483,7 +423,7 @@ describe("mode hooks", () => {
 		editor.handleInput("tab");
 
 		expect(switchMode).not.toHaveBeenCalled();
-		expect(onSubmit).toHaveBeenCalledWith("/mode:fuxi");
+		expect(onSubmit).toHaveBeenCalledWith("/mode:kuafu");
 	});
 
 	it("Ctrl+Shift+M submits the next /mode through ModeEditor and preserves drafted text", async () => {
@@ -520,14 +460,13 @@ describe("mode hooks", () => {
 		editor.handleInput("ctrl+shift+m");
 
 		expect(switchMode).not.toHaveBeenCalled();
-		expect(onSubmit).toHaveBeenCalledWith("/mode:fuxi");
+		expect(onSubmit).toHaveBeenCalledWith("/mode:kuafu");
 		expect(editor.getText()).toBe("draft text");
 	});
 
 	it("re-applies mode model on model_select restore", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		state.cachedConfigs["kuafu:default"] = {
 			body: "build",
 			toolRules: [],
@@ -556,7 +495,6 @@ describe("mode hooks", () => {
 	it("ignores model_select when source is not restore", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		state.cachedConfigs["kuafu:default"] = {
 			body: "build",
 			toolRules: [],
@@ -576,7 +514,6 @@ describe("mode hooks", () => {
 	it("records a user model pick from model_select set and persists", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		registerModeHooks(mock.pi as never, state);
 
 		await mock.fire("model_select", { source: "set", model: { provider: "openai", id: "gpt-4o" }, previousModel: {} }, {
@@ -594,7 +531,6 @@ describe("mode hooks", () => {
 	it("does not record a model pick while applyingModelConfig is set", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		state.applyingModelConfig = true;
 		registerModeHooks(mock.pi as never, state);
 
@@ -610,7 +546,6 @@ describe("mode hooks", () => {
 	it("does not re-persist when model_select repeats the current override", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		state.modelOverride = "openai/gpt-4o";
 		registerModeHooks(mock.pi as never, state);
 
@@ -664,7 +599,6 @@ describe("mode hooks", () => {
 	it("uses gpt variant body when resolvedFamily is gpt", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = "kuafu";
 		state.cachedConfigs["kuafu:gpt"] = { body: "GPT variant body", toolRules: [] };
 		state.cachedConfigs["kuafu:default"] = { body: "default body", toolRules: [] };
 		state.resolvedFamily = "gpt";
@@ -897,16 +831,14 @@ describe("mode tool ceiling", () => {
 describe("mode tool_call veto", () => {
 	const GOAL_ACCESS = [{ type: "custom", customType: "pi-goal-access", data: { sessionId: "fixture" } }];
 
-	function setup(mode: TestMode = "kuafu", sessionFile?: string) {
+	function setup(sessionFile?: string) {
 		const mock = createMockPi([
 			{ name: "read" },
 			{ name: "secret_tool" },
 			{ name: "create_goal", exposure: "deferred" },
-			{ name: "plan_approve" },
 		]);
 		const state = new ModeStateManager(mock.pi as never);
-		state.currentMode = mode;
-		state.cachedConfigs[`${mode}:default`] = { body: "", toolRules: toolRules("+read, +create_goal, +plan_approve") };
+		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: toolRules("+read, +create_goal") };
 		registerModeHooks(mock.pi as never, state);
 		return async (toolName: string, options: { parentToolCallId?: string; entries?: unknown[] } = {}) => (await mock.fire(
 			"tool_call",
@@ -942,17 +874,8 @@ describe("mode tool_call veto", () => {
 		await expect(call("read")).resolves.toBeUndefined();
 	});
 
-	it.each([
-		["kuafu", { block: true, reason: 'Mode kuafu: tool "plan_approve" is not available.' }],
-		["fuxi", undefined],
-	] as const)("allows a granted Fu Xi plan tool only in fuxi (%s)", async (mode: TestMode, expected: unknown) => {
-		const call = setup(mode);
-
-		await expect(call("plan_approve", { parentToolCallId: "parent" })).resolves.toEqual(expected);
-	});
-
 	it("leaves subagent sessions to their own frontmatter scope", async () => {
-		const call = setup("kuafu", "/tmp/subagent-sessions/child.jsonl");
+		const call = setup("/tmp/subagent-sessions/child.jsonl");
 
 		await expect(call("secret_tool")).resolves.toBeUndefined();
 	});

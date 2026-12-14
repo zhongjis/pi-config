@@ -130,8 +130,7 @@ const FIXTURES: Record<string, ToolFixture> = {
   look_at: { args: { file_path: "screens/界面.png", goal: "Find renderer status" }, raw: "Renderer status is visible.\nRAW31_23", details: {} },
   lsp: { args: { operation: "diagnostics", filePath: "extensions/render.ts" }, raw: "No diagnostics found.\nRAW31_24", details: {} },
   mode_tool_ceiling: { args: {}, raw: "This tool is internal and must never be called.\nRAW31_33", details: {} },
-  plan_approve: { args: { variant: "review" }, raw: "Plan approved for handoff.\nRAW31_26", details: {} },
-  plan_scaffold: { args: { slug: "renderer-audit", intent: "Prove tool output", create_plan: true }, raw: "Created DRAFT.md and PLAN.md\nNext: review plan\nRAW31_27", details: { artifacts: [{ name: "DRAFT.md", status: "created" }, { name: "PLAN.md", status: "created" }] } },
+
   steer_subagent: { args: { agent_id: "agent-render-1", message: "Focus on renderer width" }, raw: "Steering message delivered to agent agent-render-1.\nRAW31_29", details: {} },
   update_goal: { args: { status: "completed", note: "Renderer proof complete" }, raw: "Goal updated: completed\nRAW31_30", details: {} },
   write: { args: { path: "/tmp/界面-render.txt", content: "line one\nline two" }, raw: "Wrote 2 lines to /tmp/界面-render.txt\nRAW31_31", details: {} },

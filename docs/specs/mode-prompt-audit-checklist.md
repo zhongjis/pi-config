@@ -6,7 +6,7 @@ Purpose: future edits to `modes/<mode>/{mode,gpt,gemini}.md`. Target behavior pa
 
 ## Scope Guardrails
 
-- In scope: existing Kuafu/Fuxi/Houtu default, GPT, and Gemini prompt bodies.
+- In scope: existing Kuafu default, GPT, and Gemini prompt bodies.
 - Out of scope: new prompt families, model-chain edits, provider edits, auth edits, registry edits, and new model-chain routing.
 - Do not claim local prompts are exact upstream copies.
 - Do not edit prompt, test, or code files unless the active task explicitly includes them.

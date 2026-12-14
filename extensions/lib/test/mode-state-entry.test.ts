@@ -9,14 +9,14 @@ describe("findLatestModeStateEntry", () => {
 		expect(
 			findLatestModeStateEntry([
 				{ type: "message" },
-				{ type: "custom", customType: "fast-policy", data: { mode: "fuxi" } },
-				{ type: "custom_message", customType: "agent-mode", data: { mode: "fuxi" } },
+				{ type: "custom", customType: "fast-policy", data: { mode: "earlier-mode" } },
+				{ type: "custom_message", customType: "agent-mode", data: { mode: "earlier-mode" } },
 			]),
 		).toBeUndefined();
 	});
 
 	it("returns the latest agent-mode entry unvalidated", () => {
-		const older = mode({ mode: "fuxi" });
+		const older = mode({ mode: "earlier-mode" });
 		const latest = mode({ mode: 42 });
 		expect(
 			findLatestModeStateEntry([
@@ -32,13 +32,13 @@ describe("findLatestModeStateEntry", () => {
 	});
 
 	it("selects the latest accepted agent-mode entry", () => {
-		const older = mode({ mode: "fuxi" });
+		const older = mode({ mode: "earlier-mode" });
 		const rejected = mode({ mode: "  " });
 		expect(findLatestModeStateEntry([older, rejected], (entry) => entry !== rejected)).toBe(older);
 	});
 
 	it("throws on a nullish entry newer than the match unless accept rejects it", () => {
-		const entries = [mode({ mode: "fuxi" }), null as never];
+		const entries = [mode({ mode: "earlier-mode" }), null as never];
 		expect(() => findLatestModeStateEntry(entries)).toThrow(TypeError);
 		expect(findLatestModeStateEntry(entries, (entry) => entry != null)).toBe(entries[0]);
 	});

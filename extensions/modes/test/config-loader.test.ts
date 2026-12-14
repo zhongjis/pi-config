@@ -4,14 +4,13 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
 import { loadAgentConfig, parseModeAgentConfig } from "../src/config-loader.js";
-import { derivePlanTitleFromMarkdown } from "../src/plan-storage.js";
 
 describe("parseModeAgentConfig", () => {
 	it("parses signed tools rules", () => {
 		const config = parseModeAgentConfig(`---
 prompt_mode: replace
 tools: +@all, -edit, +@codegraph
-delegation: +chengfeng, +yanluo, -houtu
+delegation: +chengfeng, +yanluo, -worker
 smart_guard: bash-read-only-v1
 model: anthropic/claude-sonnet-4-6:medium
 ---
@@ -26,7 +25,7 @@ Mode prompt.`);
 				{ sign: "-", selector: "edit" },
 				{ sign: "+", selector: "@codegraph" },
 			],
-			delegationRules: [{ sign: "+", selector: "chengfeng" }, { sign: "+", selector: "yanluo" }, { sign: "-", selector: "houtu" }],
+			delegationRules: [{ sign: "+", selector: "chengfeng" }, { sign: "+", selector: "yanluo" }, { sign: "-", selector: "worker" }],
 			model: "anthropic/claude-sonnet-4-6:medium",
 		});
 	});
@@ -65,32 +64,6 @@ tools: +read
 Extensions prompt.`)?.errors).toEqual([
 			"extensions: is not supported in Mode Agents (the main session cannot unload extensions); grant tools with tools: only.",
 		]);
-	});
-});
-
-describe("derivePlanTitleFromMarkdown", () => {
-	it("extracts H1 title from markdown", () => {
-		expect(derivePlanTitleFromMarkdown("# My Plan\n\n- item 1")).toBe("My Plan");
-	});
-
-	it("returns undefined for no heading", () => {
-		expect(derivePlanTitleFromMarkdown("No heading here\n\nJust text")).toBeUndefined();
-	});
-
-	it("handles heading with trailing hashes", () => {
-		expect(derivePlanTitleFromMarkdown("# Title ##\n\nBody")).toBe("Title");
-	});
-
-	it("ignores H2 and deeper headings for title", () => {
-		expect(derivePlanTitleFromMarkdown("## Subtitle\n\n- items")).toBeUndefined();
-	});
-
-	it("handles leading whitespace before heading", () => {
-		expect(derivePlanTitleFromMarkdown("   # Indented Title\n\nBody")).toBe("Indented Title");
-	});
-
-	it("returns undefined for empty string", () => {
-		expect(derivePlanTitleFromMarkdown("")).toBeUndefined();
 	});
 });
 
@@ -160,26 +133,6 @@ Base mode body.`;
 		expect(config?.model).toBe("anthropic/claude-sonnet-4-6:medium");
 	});
 
-	it("reads retained mode GPT/Gemini variant files when present", () => {
-		for (const mode of ["kuafu", "fuxi", "houtu"] as const) {
-			stubFiles({
-				[`${mode}/default.md`]: `---
-prompt_mode: replace
-model: anthropic/claude-sonnet-4-6:medium
----
-
-${mode} base body.`,
-				[`${mode}/gpt.md`]: `${mode} GPT body.\n`,
-				[`${mode}/gemini.md`]: `${mode} Gemini overlay.\n`,
-			});
-
-			const gptConfig = loadAgentConfig(mode, "gpt");
-			expect(gptConfig?.body).toBe(`${mode} GPT body.`);
-
-			const geminiConfig = loadAgentConfig(mode, "gemini");
-			expect(geminiConfig?.body).toBe(`${mode} base body.\n\n${mode} Gemini overlay.`);
-		}
-	});
 
 	it("gemini family falls back to base config when gemini.md is absent", () => {
 		stubFiles({ "default.md": MODE_MD });

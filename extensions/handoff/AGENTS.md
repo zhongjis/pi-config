@@ -1,17 +1,15 @@
 ## Purpose
 
-Transfer focused context or an approved plan into a new session.
+Transfer focused context into a new session.
 
 ## Ownership
 
-- Owns summary generation, handoff documents, session creation, and the direct handoff bridge.
-- Modes owns mode selection/approval; tasks owns planning-task cleanup mutations.
+- Owns summary generation, handoff documents, and session creation.
+- Modes owns mode selection.
 
 ## Local Contracts
 
 - File briefs MUST preserve evidence, authorization limits, and secret redaction.
-- The direct bridge MUST unsubscribe on session shutdown.
-- Bridge requests/replies MUST preserve the parent RPC envelope contract.
 
 ## Work Guidance
 

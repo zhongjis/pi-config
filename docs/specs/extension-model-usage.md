@@ -45,7 +45,7 @@ Each extension-owned call reads one tool key, named `<extension>.<purpose>`. The
 
 ### `smart-tool-guards`
 
-Guarded built-in `bash` commands that are neither deterministic danger nor exact `pwd` resolve `smart-tool-guards.classifier`. Its built-in role is `guard.tool`. Fu Xi and the protected read-only subagents opt into this guard through trusted scope providers; other callers bypass it.
+Guarded built-in `bash` commands that are neither deterministic danger nor exact `pwd` resolve `smart-tool-guards.classifier`. Its built-in role is `guard.tool`. Modes that set `smart_guard` and the protected read-only subagents opt into this guard through trusted scope providers; other callers bypass it.
 
 Global or project config may replace the entire `guard.tool` chain, repoint the tool key to another role, or set a direct tool `chain`; a direct chain wins over its role. The classifier tries each candidate in order — the resolved `guard.tool` chain, then the current session model — and advances to the next whenever a candidate cannot produce a valid verdict (cleared selection, unavailable or unauthenticated model, provider error, cancellation, or invalid verdict). The first valid allow/block verdict wins and a valid block is never downgraded; only when no candidate yields a verdict does it fail closed and block the guarded command.
 

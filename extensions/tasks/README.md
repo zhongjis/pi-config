@@ -48,7 +48,7 @@ On-disk state uses `schemaVersion: 2`.
 
 ## Events
 
-Other extensions can update tasks and clear handoff planning tasks over the event bus; [src/bridge/rpc-handlers.ts](src/bridge/rpc-handlers.ts) defines the events.
+Other extensions can update tasks over the event bus; [src/bridge/rpc-handlers.ts](src/bridge/rpc-handlers.ts) defines the events.
 
 ## Upstream
 
@@ -56,4 +56,4 @@ Other extensions can update tasks and clear handoff planning tasks over the even
 - **Version:** 0.5.0
 - **Commit:** `30c3452fd1292860482f1afc7908edb76a46f1ed`
 - **License:** MIT
-- **Adapted:** Directory entrypoint, peer dependency style, root-relative test/lint scripts, planning-handoff cleanup/provenance, compact tool rendering, and a single `Task` tool (`op: create/update/list/get`) with no background-process tools.
+- **Adapted:** Directory entrypoint, peer dependency style, root-relative test/lint scripts, compact tool rendering, and a single `Task` tool (`op: create/update/list/get`) with no background-process tools.

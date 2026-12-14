@@ -65,7 +65,7 @@ describe("ulw extension — unit tests", () => {
 		mock.pi.events.on("ulw:activated", (event) => { signals.push(event); });
 		const ctx = createMockContext();
 		await fireInput(mock, "`ulw`", ctx);
-		await fireInput(mock, "ulw task", createCtxWithMode("fuxi"));
+		await fireInput(mock, "ulw task", createCtxWithMode("unknown-mode"));
 		expect(signals).toEqual([]);
 		await fireInput(mock, "ulw task", ctx);
 		expect(signals).toEqual([{ sessionId: ctx.sessionManager.getSessionId() }]);
@@ -252,26 +252,21 @@ describe("ulw extension — unit tests", () => {
 		expect(bas?.message?.content).toContain("<ultrawork-mode>");
 	});
 
-	it("does not intercept in fuxi mode", async () => {
-		const ctx = createCtxWithMode("fuxi");
+	it("does not intercept for an unknown mode", async () => {
+		const ctx = createCtxWithMode("unknown-mode");
 		const result = await fireInput(mock, "ulw fix it", ctx);
 		expect(result).toEqual({ action: "continue" });
 	});
 
-	it("does not intercept in houtu mode", async () => {
-		const ctx = createCtxWithMode("houtu");
-		const result = await fireInput(mock, "ulw fix it", ctx);
-		expect(result).toEqual({ action: "continue" });
-	});
 
 	it("returns continue for bare keyword in non-kuafu mode", async () => {
-		const ctx = createCtxWithMode("fuxi");
+		const ctx = createCtxWithMode("unknown-mode");
 		const result = await fireInput(mock, "ulw", ctx);
 		expect(result).toEqual({ action: "continue" });
 	});
 
 	it("does NOT set pending flag in non-kuafu mode", async () => {
-		const ctx = createCtxWithMode("fuxi");
+		const ctx = createCtxWithMode("unknown-mode");
 		await fireInput(mock, "ulw fix it", ctx);
 		const bas = await fireBeforeAgentStart(mock);
 		expect(bas).toBeUndefined();
@@ -279,13 +274,13 @@ describe("ulw extension — unit tests", () => {
 
 	it("does NOT inject if mode changes before before_agent_start", async () => {
 		await fireInput(mock, "ulw fix it", createCtxWithMode("kuafu"));
-		const bas = await fireBeforeAgentStart(mock, createCtxWithMode("fuxi"));
+		const bas = await fireBeforeAgentStart(mock, createCtxWithMode("unknown-mode"));
 		expect(bas).toBeUndefined();
 	});
 
 	it("reads the saved mode past a missing trailing entry slot", async () => {
 		const ctx = createMockContext();
-		const entries: unknown[] = [{ type: "custom", customType: "agent-mode", data: { mode: "fuxi" } }];
+		const entries: unknown[] = [{ type: "custom", customType: "agent-mode", data: { mode: "unknown-mode" } }];
 		entries.length = 2;
 		(ctx.sessionManager as any).getEntries = () => entries;
 		const result = await fireInput(mock, "ulw fix it", ctx);
@@ -320,7 +315,7 @@ describe("ulw extension — unit tests", () => {
 	});
 
 	it("does not notify or set status when ignored in non-kuafu mode", async () => {
-		const ctx = createCtxWithMode("fuxi");
+		const ctx = createCtxWithMode("unknown-mode");
 		const notifyCalls: Array<{ text: string; level: string }> = [];
 		const statusCalls: Array<{ id: string; text: string | undefined }> = [];
 		ctx.ui.notify = ((text: string, level: string) => { notifyCalls.push({ text, level }); }) as any;

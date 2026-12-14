@@ -32,8 +32,8 @@ const GRAPH_AGENTS = ["wenchang", "chengfeng", "cangjie"];
 const DEEP_PLAN_AGENTS = ["xuannv", "direnjie", "yanluo", "taishang"];
 
 describe("mode frontmatter policy", () => {
-  it.each(["kuafu", "houtu"])("%s grants imagegen and graph tools and the saved-graph agents", (mode) => {
-    const config = load("modes", mode);
+  it("kuafu grants imagegen and graph tools and the saved-graph agents", () => {
+    const config = load("modes", "kuafu");
     const allowed = tools(config.toolRules);
     for (const name of ["imagegen", "agent_graph", "get_agent_result", "resolve_agent_graph_gate"]) expect(allowed).toContain(name);
     for (const agent of GRAPH_AGENTS) expect(delegates(config.delegationRules, agent), agent).toBe(true);
@@ -42,13 +42,6 @@ describe("mode frontmatter policy", () => {
   it("kuafu delegates to every deep-plan agent", () => {
     const { delegationRules } = load("modes", "kuafu");
     for (const agent of DEEP_PLAN_AGENTS) expect(delegates(delegationRules, agent), agent).toBe(true);
-  });
-
-  it("fuxi denies imagegen, graph launch, graph gates, and cangjie", () => {
-    const config = load("modes", "fuxi");
-    const allowed = tools(config.toolRules);
-    for (const name of ["imagegen", "agent_graph", "resolve_agent_graph_gate"]) expect(allowed).not.toContain(name);
-    expect(delegates(config.delegationRules, "cangjie")).toBe(false);
   });
 });
 

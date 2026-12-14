@@ -47,7 +47,6 @@ export function isBlockedError(err: unknown): boolean {
 		const msg = err.message;
 		return (
 			msg.includes("blocked") ||
-			msg.includes("Plan mode") ||
 			msg.includes("WRITE operation")
 		);
 	}
@@ -83,7 +82,7 @@ function normalizeMockResult(
  * Returns the modified tools array (original tools wrapped where needed).
  *
  * When an extensionRunner is provided, mocked tools fire tool_call/tool_result
- * hooks so that extension blocking (e.g., plan mode) works correctly.
+ * hooks so that extension blocking (e.g., smart tool guards) works correctly.
  */
 export function interceptToolExecution(
 	tools: AgentTool[],

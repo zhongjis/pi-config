@@ -4,7 +4,7 @@ import type { GuardProfileId } from "../../lib/guard-registration.js";
 
 type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 
-export type Mode = "kuafu" | "fuxi" | "houtu";
+export type Mode = "kuafu";
 
 export interface ModeConfig {
   body: string;
@@ -17,7 +17,6 @@ export interface ModeConfig {
   readonly smartGuard?: GuardProfileId;
 }
 
-export type PlanTitleSource = "content-h1" | "explicit-exit" | "cached-state";
 
 export interface AwaitingUserActionState {
 	kind: string;
@@ -32,54 +31,8 @@ export interface VersionedDelegationPolicy {
 
 export interface ModeState {
 	mode: Mode;
-	planTitle?: string;
-	planTitleSource?: PlanTitleSource;
-	planContent?: string;
-	planReviewId?: string;
-	planReviewPending?: boolean;
 	awaitingUserAction?: AwaitingUserActionState;
-	planReviewApproved?: boolean;
-	planReviewFeedback?: string;
 	modelOverride?: string;
 	thinkingOverride?: ThinkingLevel;
 	delegationPolicy: VersionedDelegationPolicy;
 }
-
-export interface PlanReviewState {
-	pendingPlanReviewId: string | undefined;
-	planReviewPending: boolean;
-	planReviewApproved: boolean;
-	planReviewFeedback: string | undefined;
-}
-
-export interface PlanEntry {
-	title?: string;
-	content: string;
-	draft: boolean;
-}
-
-export interface PlannotatorPlanReviewPayload {
-	planContent: string;
-	origin?: string;
-}
-
-export interface PlannotatorPlanReviewStartResult {
-	status: "pending";
-	reviewId: string;
-}
-
-export interface PlannotatorReviewResultEvent {
-	reviewId: string;
-	approved: boolean;
-	feedback?: string;
-}
-
-export type PlannotatorReviewStatusResult =
-	| { status: "pending" }
-	| ({ status: "completed" } & PlannotatorReviewResultEvent)
-	| { status: "missing" };
-
-export type PlannotatorResponse<T> =
-	| { status: "handled"; result: T }
-	| { status: "unavailable"; error?: string }
-	| { status: "error"; error: string };

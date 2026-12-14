@@ -22,7 +22,7 @@ Callable Subagent definitions and their bounded delegation contracts.
 - The `tools:` built-in line grants only the needed built-in tools, e.g. `-@builtin, +read, +bash` for read-only agents.
 - Mode frontmatter, not guide tables, authorizes mode-scoped delegation.
 - Frontmatter `description` is model-visible routing text; it MUST state the same duty boundary as the prompt body.
-- Kua Fu/Hou Tu routing prose MUST remain consistent with callable-agent descriptions.
+- Kua Fu routing prose MUST remain consistent with callable-agent descriptions.
 
 ## Work Guidance
 

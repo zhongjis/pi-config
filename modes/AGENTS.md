@@ -8,26 +8,26 @@ Mode Agent prompts, model-family variants, and active-mode skills.
 - This document owns shared mode docs and runtime links.
 - [MODEL-FAMILIES.md](MODEL-FAMILIES.md) owns the rationale for matching prompt style to model family.
 - Children own their family prompts, variants, skills, and supporting assets.
-- The active mode set is `kuafu`, `fuxi`, and `houtu`.
+- The active mode set is `kuafu`.
 - Runtime discovery and switching belong to [../extensions/modes/](../extensions/modes/).
 
 ## Local Contracts
 
 - You MUST follow [frontmatter semantics](../docs/guides/agent-frontmatter.md).
 - `default.md` supplies frontmatter and the default body; optional `smart_guard` selects a [runtime guard profile](../extensions/modes/src/hooks.ts), with guarding off when absent.
-- [fleet-policy.test.ts](../extensions/modes/test/fleet-policy.test.ts) pins mode tool grants, saved-graph delegation targets, and `cliproxyapi` Codex chains. Fu Xi is denied `imagegen` because generation writes files and spends subscription quota.
+- [fleet-policy.test.ts](../extensions/modes/test/fleet-policy.test.ts) pins mode tool grants, saved-graph delegation targets, and `cliproxyapi` Codex chains.
 - Mode `tools:` MUST subtract only tools the model can reach on its own. MUST NOT subtract command-gated tools, which an extension activates only from a user command.
 - `gpt.md` replaces only the body; it MUST be self-contained.
 - Absent GPT variants inherit the default body.
 - `gemini.md` is a body-only corrective overlay on the default.
-- Kua Fu/Hou Tu default, GPT, and Gemini routing prose MUST NOT contradict model-visible descriptions in [agent definitions](../agents/AGENTS.md).
-- Preserve the general/complex worker distinction owned by [Jintong](../agents/jintong/default.md) and [Juling](../agents/juling/default.md) across both families; their prompts own the evidence-based routing boundary.
+- Kua Fu default, GPT, and Gemini routing prose MUST NOT contradict model-visible descriptions in [agent definitions](../agents/AGENTS.md).
+- Preserve the general/complex worker distinction owned by [Jintong](../agents/jintong/default.md) and [Juling](../agents/juling/default.md) in Kua Fu's prompts; their prompts own the evidence-based routing boundary.
 - Runtime discovers only the active mode's existing skills; bodies load on demand.
-- Kua Fu/Hou Tu families MUST assign workers focused regression and file-local lint/format; parent owns package/global integration after relevant writers finish. Checks sharing mutable databases MUST NOT overlap without established isolation.
+- The Kua Fu family MUST assign workers focused regression and file-local lint/format; parent owns package/global integration after relevant writers finish. Checks sharing mutable databases MUST NOT overlap without established isolation.
 - Parent MUST read changed files, review the full applicable diff, and inspect actual command/scope/output/exit status, NEVER summaries alone. Evidence is reusable only while relevant source/dependencies/configuration/environment/external state remain valid.
 - Parent MUST obtain appropriate final executable integration evidence for combined changes; worker passes alone are insufficient. Run missing, invalidated, diagnostic, or explicitly required checks, NEVER delegation/phase-only repetitions; repairs invalidate affected previously passing checks.
 - Parent QA MUST cover changed user-visible surfaces and affected interactions; valid parent QA/integration evidence MAY be reused.
-- Interactive terminal QA uses herdr-core under its live CLI manual, as directed by [Kua Fu](kuafu/default.md#verification-before-completion) and [Hou Tu](houtu/gpt.md#6-verify-independently).
+- Interactive terminal QA uses herdr-core under its live CLI manual, as directed by [Kua Fu](kuafu/default.md#verification-before-completion).
 - Future push hooks MUST NOT approve earlier completion; verification NEVER authorizes pushing.
 
 ## Work Guidance
@@ -44,6 +44,4 @@ Mode Agent prompts, model-family variants, and active-mode skills.
 
 ## Child DOX Index
 
-- [fuxi/AGENTS.md](fuxi/AGENTS.md) — thin planner prompts and authoritative planning skill.
 - [kuafu/AGENTS.md](kuafu/AGENTS.md) — build-orchestrator family maintenance and authorization contracts.
-- [houtu/AGENTS.md](houtu/AGENTS.md) — approved-plan execution family maintenance and completion gates.

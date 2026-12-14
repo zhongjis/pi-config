@@ -13,7 +13,7 @@ const TUI_ONLY_EXTENSIONS = [
 ];
 const TUI_ONLY_COMMANDS = [
 	"thinking-steps", "tools", "agents", "agent-monitor", "agent-graph-replay",
-	"handoff", "handoff:mode", "handoff:start-work", "recap",
+	"handoff", "handoff:mode", "recap",
 	"summary:settings", "summary:update", "summary:clear", "summary:cost", "img", "btw", "exit",
 ];
 

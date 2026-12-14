@@ -13,7 +13,6 @@ import {
   isTrustedToolSource,
   hasPositiveDelegationRule,
   parseAccessRules,
-  PLAN_TOOL_NAMES,
   resolveExtensionAccess,
   resolveToolAccess,
   toolCandidates,
@@ -22,7 +21,7 @@ import {
 } from "../active-tools.js";
 import { parseAgentFrontmatter } from "../agent-frontmatter.js";
 
-// ─── BUILTIN_TOOL_NAMES / PLAN_TOOL_NAMES ────────────────────────────────
+// ─── BUILTIN_TOOL_NAMES ────────────────────────────────
 
 describe("isBuiltinToolName", () => {
   it("matches the copy of Pi's internal built-in tool list", () => {
@@ -296,7 +295,7 @@ describe("resolveToolAccess", () => {
       { name: "session_local_get", source: "<inline:session-local>", extensionIds: [] },
       { name: "structured_output", source: "<sdk:structured-output>", extensionIds: [] },
     ];
-    const { allowed } = resolveToolAccess([], tools, { allowNesting: false, planTools: false });
+    const { allowed } = resolveToolAccess([], tools, { allowNesting: false, goalTools: { names: ["structured_output"], allowed: [] } });
     expect(allowed).toEqual(new Set(["session_local_get", "structured_output"]));
   });
 
@@ -314,12 +313,7 @@ describe("resolveToolAccess", () => {
     expect(permitted.allowed.has("goal_set")).toBe(true);
   });
 
-  it("plan tools are Fu Xi-only: granted when true, denied when false, untouched when undefined", () => {
-    const tools: ToolCandidate[] = PLAN_TOOL_NAMES.map((name) => ({ name, source: "/x/modes/index.ts", extensionIds: ["modes"] }));
-    expect(resolveToolAccess([], tools, { planTools: true }).allowed).toEqual(new Set(PLAN_TOOL_NAMES));
-    expect(resolveToolAccess([{ sign: "+", selector: "@all" }], tools, { planTools: false }).allowed.size).toBe(0);
-    expect(resolveToolAccess([{ sign: "+", selector: "@all" }], tools, {}).allowed).toEqual(new Set(PLAN_TOOL_NAMES));
-  });
+
 });
 
 describe("isTrustedToolSource", () => {

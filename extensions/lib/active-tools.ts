@@ -24,9 +24,6 @@ export function isBuiltinToolName(name: string): boolean {
   return (BUILTIN_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-/** Fu Xi-only plan tools. Granted only through the `planTools` hard gate. */
-export const PLAN_TOOL_NAMES = ["plan_approve", "plan_scaffold"] as const;
-
 export type AccessRuleField = "tools" | "extensions" | "delegation";
 
 export interface AccessRule {
@@ -226,7 +223,6 @@ export interface ToolCandidate {
 export interface ToolAccessGates {
   readonly allowNesting?: boolean;
   readonly goalTools?: { readonly names: readonly string[]; readonly allowed: readonly string[] };
-  readonly planTools?: boolean;
 }
 
 /** Trusted internal sources are always allowed, regardless of rules and gates. */
@@ -246,8 +242,7 @@ function denyUnlessTrusted(allowed: Set<string>, tools: readonly ToolCandidate[]
  * `@all` matches every tool; `@builtin` matches by built-in name regardless
  * of source; `@<id>` matches non-built-in tools whose `extensionIds` include
  * `id`; a name or glob matches the tool name. Gates run after the fold, in
- * order: trusted sources, nested-subagent denial, goal-tool gate, plan-tool
- * gate.
+ * order: trusted sources, nested-subagent denial, goal-tool gate.
  */
 export function resolveToolAccess(
   rules: readonly AccessRule[],
@@ -316,13 +311,6 @@ export function resolveToolAccess(
     for (const name of gates.goalTools.names) {
       if (!goalAllowed.has(name)) denyUnlessTrusted(allowed, tools, name);
     }
-  }
-
-  // (d) Fu Xi-only plan tools.
-  if (gates?.planTools === true) {
-    for (const name of PLAN_TOOL_NAMES) if (tools.some((t) => t.name === name)) allowed.add(name);
-  } else if (gates?.planTools === false) {
-    for (const name of PLAN_TOOL_NAMES) denyUnlessTrusted(allowed, tools, name);
   }
 
   return { allowed, diagnostics };

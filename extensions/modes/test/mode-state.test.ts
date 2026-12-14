@@ -71,8 +71,6 @@ describe("ModeStateManager", () => {
 				{ name: "subagent" },
 				{ name: "get_agent_result" },
 				{ name: "steer_subagent" },
-				{ name: "plan_approve" },
-				{ name: "plan_scaffold" },
 				...extraTools,
 			],
 			getActiveTools: () => activeTools,
@@ -92,7 +90,7 @@ describe("ModeStateManager", () => {
 		state.cachedConfigs["kuafu:default"] = {
 			body: "build",
 			toolRules: [],
-			delegationRules: parseAccessRules("delegation", "+@all, -houtu, +jintong").rules,
+			delegationRules: parseAccessRules("delegation", "+@all, -worker, +jintong").rules,
 		};
 
 		state.persistState();
@@ -101,7 +99,7 @@ describe("ModeStateManager", () => {
 		expect(data.delegationPolicy.version).toBe(2);
 		expect(resolvePersistedDelegationPolicy({
 			entries: [{ type: "custom", customType, data: JSON.parse(JSON.stringify(data)) }],
-			availableTypes: ["jintong", "houtu", "chengfeng"],
+			availableTypes: ["jintong", "worker", "chengfeng"],
 			requestedType: "jintong",
 		})).toMatchObject({ status: "resolved", permittedTypes: ["jintong", "chengfeng"], decision: { allowed: true } });
 	});
@@ -109,7 +107,6 @@ describe("ModeStateManager", () => {
 	it("switches mode and persists state", async () => {
 		const pi = createMockPi();
 		const state = new ModeStateManager(pi as never);
-		state.cachedConfigs["fuxi:default"] = { body: "plan", toolRules: [] };
 
 		const ctx = {
 			hasUI: false,
@@ -117,26 +114,9 @@ describe("ModeStateManager", () => {
 			modelRegistry: createMockRegistry([]),
 		};
 
-		await state.switchMode("fuxi", ctx as never);
-		expect(state.currentMode).toBe("fuxi");
+		await state.switchMode("kuafu", ctx as never);
+		expect(state.currentMode).toBe("kuafu");
 		expect(pi.appendEntry).toHaveBeenCalled();
-	});
-
-	it("returns whether resource reload is required without calling ctx.reload", async () => {
-		const pi = createMockPi();
-		const state = new ModeStateManager(pi as never);
-		const reload = vi.fn(async () => {});
-		const ctx = {
-			hasUI: false,
-			ui: { setStatus: vi.fn() },
-			modelRegistry: createMockRegistry([]),
-			reload,
-		};
-
-		await expect(state.switchMode("fuxi", ctx as never)).resolves.toBe(true);
-		await expect(state.switchMode("kuafu", ctx as never)).resolves.toBe(true);
-
-		expect(reload).not.toHaveBeenCalled();
 	});
 
 	it("computes next mode without mutating current mode", () => {
@@ -144,54 +124,14 @@ describe("ModeStateManager", () => {
 		const state = new ModeStateManager(pi as never);
 
 		expect(state.currentMode).toBe("kuafu");
-		expect(state.nextMode()).toBe("fuxi");
+		expect(state.nextMode()).toBe("kuafu");
 		expect(state.currentMode).toBe("kuafu");
 
-		state.currentMode = "fuxi";
-		expect(state.nextMode()).toBe("houtu");
-		state.currentMode = "houtu";
-		expect(state.nextMode()).toBe("kuafu");
-	});
-
-	it("returns true when leaving a mode-local skill mode", async () => {
-		const pi = createMockPi();
-		const state = new ModeStateManager(pi as never);
-		state.currentMode = "fuxi";
-		state.cachedConfigs["kuafu:default"] = { body: "", toolRules: [] };
-		const reload = vi.fn(async () => {});
-		const ctx = {
-			hasUI: false,
-			ui: { setStatus: vi.fn() },
-			modelRegistry: createMockRegistry([]),
-			reload,
-		};
-
-		await expect(state.switchMode("kuafu", ctx as never)).resolves.toBe(true);
-		expect(reload).not.toHaveBeenCalled();
-	});
-
-	it("returns true when entering a mode with different scoped skills", async () => {
-		const pi = createMockPi();
-		const state = new ModeStateManager(pi as never);
-		const reload = vi.fn(async () => {});
-		const ctx = {
-			hasUI: false,
-			ui: { setStatus: vi.fn() },
-			modelRegistry: createMockRegistry([]),
-			reload,
-		};
-
-		await expect(state.switchMode("houtu", ctx as never)).resolves.toBe(true);
-		await expect(state.switchMode("kuafu", ctx as never)).resolves.toBe(true);
-
-		expect(reload).not.toHaveBeenCalled();
 	});
 
 	it("returns false on same-mode no-op", async () => {
 		const pi = createMockPi();
 		const state = new ModeStateManager(pi as never);
-		state.cachedConfigs["fuxi:default"] = { body: "", toolRules: [] };
-		state.currentMode = "fuxi";
 		const reload = vi.fn(async () => {});
 		const ctx = {
 			hasUI: false,
@@ -200,29 +140,8 @@ describe("ModeStateManager", () => {
 			reload,
 		};
 
-		await expect(state.switchMode("fuxi", ctx as never)).resolves.toBe(false);
+		await expect(state.switchMode("kuafu", ctx as never)).resolves.toBe(false);
 		expect(reload).not.toHaveBeenCalled();
-	});
-
-	it("resets plan review state", () => {
-		const pi = createMockPi();
-		const state = new ModeStateManager(pi as never);
-		state.pendingPlanReviewId = "review-123";
-		state.planReviewPending = true;
-		state.awaitingUserAction = {
-			kind: "plannotator-review",
-			suppressContinuationReminder: true,
-		};
-		state.planReviewApproved = true;
-		state.planReviewFeedback = "some feedback";
-
-		state.resetPlanReviewState();
-
-		expect(state.pendingPlanReviewId).toBeUndefined();
-		expect(state.planReviewPending).toBe(false);
-		expect(state.awaitingUserAction).toBeUndefined();
-		expect(state.planReviewApproved).toBe(false);
-		expect(state.planReviewFeedback).toBeUndefined();
 	});
 
 	it("prefers modelOverride over config.model when applying model", async () => {
@@ -330,7 +249,6 @@ describe("ModeStateManager", () => {
 	it("preserves model and thinking overrides across switchMode", async () => {
 		const pi = createMockPi();
 		const state = new ModeStateManager(pi as never);
-		state.cachedConfigs["fuxi:default"] = { body: "plan", toolRules: [] };
 		state.modelOverride = "openai/gpt-4o";
 		state.thinkingOverride = "high";
 
@@ -340,8 +258,8 @@ describe("ModeStateManager", () => {
 			modelRegistry: createMockRegistry([]),
 		};
 
-		await state.switchMode("fuxi", ctx as never);
-		expect(state.currentMode).toBe("fuxi");
+		await state.switchMode("kuafu", ctx as never);
+		expect(state.currentMode).toBe("kuafu");
 		expect(state.modelOverride).toBe("openai/gpt-4o");
 		expect(state.thinkingOverride).toBe("high");
 	});
@@ -507,18 +425,6 @@ describe("ModeStateManager tool access", () => {
 		expect(allowed(state)).toEqual(["read"]);
 	});
 
-	it.each([
-		["kuafu", ["read"]],
-		["fuxi", ["plan_approve", "plan_scaffold", "read"]],
-	] as const)("grants Fu Xi plan tools under +@all only in fuxi (%s)", async (mode: Mode, expected: readonly string[]) => {
-		const pi = createToolPi([builtin("read"), tool("plan_approve", MODES), tool("plan_scaffold", MODES)], ["read"]);
-		const state = createState(pi, { [mode]: { body: "", toolRules: rules("+@all") } }, mode);
-
-		await state.applyToolAccess(createCtx() as never);
-
-		expect(allowed(state)).toEqual(expected);
-	});
-
 	it("grants no tools when the mode file is missing", async () => {
 		const agentTools = ["subagent", "get_agent_result", "steer_subagent"];
 		const pi = createToolPi(
@@ -582,20 +488,6 @@ describe("ModeStateManager tool access", () => {
 		]);
 	});
 
-	it("restores Kua Fu's active tools after a round trip through Fu Xi", async () => {
-		const kuafuTools = ["read", "edit", "bash", "web_search"];
-		const pi = createToolPi([builtin("read"), builtin("edit"), builtin("bash"), tool("web_search", WEB_ACCESS)], kuafuTools);
-		const state = createState(pi, {
-			kuafu: { body: "", toolRules: rules("+@all") },
-			fuxi: { body: "", toolRules: rules("+read") },
-		});
-		const ctx = createCtx();
-
-		await state.switchMode("fuxi", ctx as never);
-		await state.switchMode("kuafu", ctx as never);
-
-		expect(pi.getActiveTools()).toEqual(kuafuTools);
-	});
 
 	it.each([
 		["absent", undefined, false],
@@ -613,23 +505,21 @@ describe("ModeStateManager tool access", () => {
 		expect([...state.toolAccess().allowed]).toEqual(permitted ? names : []);
 	});
 
-	it("warns once per mode and message when the registry resolves no delegation targets", async () => {
+	it("warns once across repeated applies when the registry resolves no delegation targets", async () => {
 		const resolveDelegationTargets = vi.fn(() => [] as string[]);
 		Reflect.set(globalThis, managerKey, { resolveDelegationTargets });
 		const pi = createToolPi([tool("subagent", SUBAGENTS)], ["subagent"]);
 		const config: ModeConfig = { body: "", toolRules: rules("+@all"), delegationRules: [{ sign: "+", selector: "missing" }] };
-		const state = createState(pi, { kuafu: config, houtu: config });
+		const state = createState(pi, { kuafu: config });
 		const ctx = createCtx();
 
 		await state.applyToolAccess(ctx as never);
 		await state.applyToolAccess(ctx as never);
-		state.currentMode = "houtu";
 		await state.applyToolAccess(ctx as never);
 
 		expect(resolveDelegationTargets).toHaveBeenCalledWith(config.delegationRules);
 		expect(ctx.ui.notify.mock.calls).toEqual([
 			["Mode kuafu delegation: no valid targets; delegation tools disabled.", "warning"],
-			["Mode houtu delegation: no valid targets; delegation tools disabled.", "warning"],
 		]);
 	});
 

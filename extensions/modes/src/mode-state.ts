@@ -9,7 +9,7 @@ import { getModeSkillPaths } from "./mode-skills.js";
 import { loadAgentConfig } from "./config-loader.js";
 import { getModePromptSource } from "../../lib/model-family.js";
 import { parseModelChain, resolveFirstAvailable, resolveModel } from "../../lib/model-selection.js";
-import type { AwaitingUserActionState, Mode, ModeConfig, ModeState, PlanTitleSource, VersionedDelegationPolicy } from "./types.js";
+import type { AwaitingUserActionState, Mode, ModeConfig, ModeState, VersionedDelegationPolicy } from "./types.js";
 
 type ThinkingLevel = ReturnType<ExtensionAPI["getThinkingLevel"]>;
 
@@ -44,17 +44,7 @@ export class ModeStateManager {
 
 	currentMode: Mode = "kuafu";
 	cachedConfigs: Record<string, ModeConfig> = {};
-	planTitle: string | undefined;
-	planTitleSource: PlanTitleSource | undefined;
-	planContent: string | undefined;
-	pendingPlanReviewId: string | undefined;
-	planReviewPending = false;
 	awaitingUserAction: AwaitingUserActionState | undefined;
-	planReviewApproved = false;
-	planReviewFeedback: string | undefined;
-	activeCtx: ExtensionContext | undefined;
-	plannotatorAvailable: boolean | undefined;
-	plannotatorUnavailableReason: string | undefined;
 	lastStatusMode: Mode | undefined;
 
 	modelOverride?: string;
@@ -72,14 +62,7 @@ export class ModeStateManager {
 	persistState(): void {
 		this.pi.appendEntry<ModeState>("agent-mode", {
 			mode: this.currentMode,
-			planTitle: this.planTitle,
-			planTitleSource: this.planTitleSource,
-			planContent: this.planContent,
-			planReviewId: this.pendingPlanReviewId,
-			planReviewPending: this.planReviewPending,
 			awaitingUserAction: this.awaitingUserAction,
-			planReviewApproved: this.planReviewApproved,
-			planReviewFeedback: this.planReviewFeedback,
 			modelOverride: this.modelOverride,
 			thinkingOverride: this.thinkingOverride,
 			delegationPolicy: delegationPolicyFromConfig(this.loadConfig(this.currentMode)),
@@ -111,7 +94,6 @@ export class ModeStateManager {
 		return {
 			allowNesting: (this.delegationTargets(config.delegationRules ?? [])?.length ?? 0) > 0,
 			goalTools: { names: GOAL_TOOL_NAMES, allowed: allowedGoals },
-			planTools: this.currentMode === "fuxi",
 		};
 	}
 
@@ -233,8 +215,8 @@ export class ModeStateManager {
 		// Label is stable per mode (MODE_META[mode].label + MODE_COLORS[mode]), so comparing
 		// by mode is sufficient. This matters on session_start / before_agent_start paths
 		// where applyMode() is called without a mode change.
-		if (this.lastStatusMode === this.currentMode) return;
 		const meta = MODE_META[this.currentMode];
+		if (this.lastStatusMode === this.currentMode) return;
 		ctx.ui.setStatus("agent-mode", colored(this.currentMode, meta.label));
 		this.lastStatusMode = this.currentMode;
 	}
@@ -266,10 +248,6 @@ export class ModeStateManager {
 		return MODES[(idx + 1) % MODES.length];
 	}
 
-	hasPendingReview(): boolean {
-		return this.planReviewPending;
-	}
-
 	setAwaitingUserAction(awaitingUserAction: AwaitingUserActionState | undefined): void {
 		this.awaitingUserAction = awaitingUserAction;
 	}
@@ -278,13 +256,5 @@ export class ModeStateManager {
 		if (!kind || this.awaitingUserAction?.kind === kind) {
 			this.awaitingUserAction = undefined;
 		}
-	}
-
-	resetPlanReviewState(): void {
-		this.pendingPlanReviewId = undefined;
-		this.planReviewPending = false;
-		this.clearAwaitingUserAction("plannotator-review");
-		this.planReviewApproved = false;
-		this.planReviewFeedback = undefined;
 	}
 }

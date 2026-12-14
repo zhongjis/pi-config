@@ -81,14 +81,14 @@ describe("delegation-policy", () => {
 			resolvePersistedDelegationPolicy({
 				entries: [
 					{ type: "custom", customType: "agent-mode", data: { mode: "kuafu", delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "chengfeng" }] } } },
-					{ type: "custom", customType: "agent-mode", data: { mode: "fuxi", delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "jintong" }] } } },
+					{ type: "custom", customType: "agent-mode", data: { mode: "fixture-mode", delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "jintong" }] } } },
 				],
 				availableTypes,
 				requestedType: "jintong",
 			}),
 		).toMatchObject({
 			status: "resolved",
-			activeMode: "fuxi",
+			activeMode: "fixture-mode",
 			permittedTypes: ["jintong"],
 			decision: { allowed: true },
 		});
@@ -114,13 +114,13 @@ describe("delegation-policy", () => {
 	});
 
 	it.each([
-		["missing policy", { mode: "fuxi" }],
-		["v1 policy", { mode: "fuxi", delegationPolicy: { version: 1, allowDelegationTo: ["jintong"], disallowDelegationTo: [] } }],
-		["unknown version", { mode: "fuxi", delegationPolicy: { version: 3, rules: [] } }],
-		["malformed rules", { mode: "fuxi", delegationPolicy: { version: 2, rules: "+jintong" } }],
-		["malformed rule member", { mode: "fuxi", delegationPolicy: { version: 2, rules: [1] } }],
-		["unsigned rule", { mode: "fuxi", delegationPolicy: { version: 2, rules: [{ sign: "", selector: "jintong" }] } }],
-		["invalid selector", { mode: "fuxi", delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "@builtin" }] } }],
+		["missing policy", { mode: "fixture-mode" }],
+		["v1 policy", { mode: "fixture-mode", delegationPolicy: { version: 1, allowDelegationTo: ["jintong"], disallowDelegationTo: [] } }],
+		["unknown version", { mode: "fixture-mode", delegationPolicy: { version: 3, rules: [] } }],
+		["malformed rules", { mode: "fixture-mode", delegationPolicy: { version: 2, rules: "+jintong" } }],
+		["malformed rule member", { mode: "fixture-mode", delegationPolicy: { version: 2, rules: [1] } }],
+		["unsigned rule", { mode: "fixture-mode", delegationPolicy: { version: 2, rules: [{ sign: "", selector: "jintong" }] } }],
+		["invalid selector", { mode: "fixture-mode", delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "@builtin" }] } }],
 		["missing mode", { delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "jintong" }] } }],
 	])("fails closed for latest entry with %s", (_label, data) => {
 		expect(resolvePersistedDelegationPolicy({
@@ -143,9 +143,9 @@ describe("delegation-policy", () => {
 	});
 
 	it("fails closed when an active mode config has no delegation policy", () => {
-		expect(resolveDelegationPolicy({ activeMode: "fuxi", policy: { rules: [] }, availableTypes, requestedType: "jintong" })).toEqual({
+		expect(resolveDelegationPolicy({ activeMode: "fixture-mode", policy: { rules: [] }, availableTypes, requestedType: "jintong" })).toEqual({
 			status: "unresolved",
-			activeMode: "fuxi",
+			activeMode: "fixture-mode",
 			permittedTypes: [],
 			decision: { allowed: false, category: "delegation_policy_denied", requestedType: "jintong" },
 		});
@@ -167,18 +167,18 @@ describe("delegation-policy", () => {
   it("treats only-minus rules as no policy", () => {
     const policy = { rules: parseAccessRules("delegation", "-jintong").rules };
     expect(hasDelegationPolicy(policy)).toBe(false);
-    expect(resolveDelegationPolicy({ activeMode: "fuxi", policy, availableTypes, requestedType: "jintong" })).toMatchObject({ status: "unresolved", permittedTypes: [], decision: { allowed: false } });
+    expect(resolveDelegationPolicy({ activeMode: "fixture-mode", policy, availableTypes, requestedType: "jintong" })).toMatchObject({ status: "unresolved", permittedTypes: [], decision: { allowed: false } });
   });
 
   it("uses one resolved policy decision with deterministic permitted ordering", () => {
     expect(resolveDelegationPolicy({
-      activeMode: "fuxi",
+      activeMode: "fixture-mode",
       policy: { rules: [{ sign: "+", selector: "taishang" }, { sign: "+", selector: "chengfeng" }, { sign: "+", selector: "missing" }, { sign: "-", selector: "taishang" }] },
       availableTypes,
       requestedType: "chengfeng",
     })).toEqual({
       status: "resolved",
-      activeMode: "fuxi",
+      activeMode: "fixture-mode",
       permittedTypes: ["chengfeng"],
       decision: { allowed: true, category: undefined, requestedType: "chengfeng" },
     });

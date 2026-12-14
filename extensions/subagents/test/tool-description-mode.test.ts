@@ -139,8 +139,8 @@ describe("toolDescriptionMode", () => {
   const policy = (mode: string, allow: string[]) => ({ mode, delegationPolicy: { version: 2, rules: allow.map((selector) => ({ sign: "+", selector })) } });
   it.each([
     { name: "kuafu allows alpha", data: policy("kuafu", ["alpha"]), active: true, present: ["alpha"], absent: ["beta"] },
-    { name: "fuxi allows beta", data: policy("fuxi", ["beta"]), active: true, present: ["beta"], absent: ["alpha"] },
-    { name: "no policy permits none", data: { mode: "fuxi" }, active: true, present: ["none"], absent: ["alpha", "beta"] },
+    { name: "fixture-mode allows beta", data: policy("fixture-mode", ["beta"]), active: true, present: ["beta"], absent: ["alpha"] },
+    { name: "no policy permits none", data: { mode: "fixture-mode" }, active: true, present: ["none"], absent: ["alpha", "beta"] },
     { name: "inactive subagent tool sets no section", data: policy("kuafu", ["alpha"]), active: false, present: [], absent: [] },
   ])("sets the subagents prompt section for mode policy: $name", async ({ data, active, present, absent }) => {
     setup({ toolDescriptionMode: "full" }, () => {

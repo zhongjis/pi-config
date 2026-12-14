@@ -2,7 +2,6 @@ import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import { isTui } from "../../../lib/mode.js";
 import { AUTO_CLEAR_DELAY } from "../constants.js";
 import { updateTask } from "../lifecycle/fsm-dispatch.js";
-import { buildTaskMetadata, type SessionStateContext } from "../lifecycle/store-glue.js";
 import { openSettingsMenu } from "../ui/settings-menu.js";
 import type { TaskToolDeps } from "./types.js";
 
@@ -118,8 +117,7 @@ export function registerTasksCommand({ pi, runtime }: TaskToolDeps) {
         const description = await ui.input("Task description");
         if (!description) return mainMenu();
 
-        const { metadata } = buildTaskMetadata(undefined, ctx as SessionStateContext);
-        runtime.store.create(subject, description, undefined, metadata);
+        runtime.store.create(subject, description);
         runtime.widget.update();
         return mainMenu();
       };

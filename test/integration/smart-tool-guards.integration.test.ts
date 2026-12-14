@@ -8,7 +8,7 @@ import {
 	type AssistantMessage,
 	type TranscriptContext,
 } from "@earendil-works/pi-ai";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	calls,
 	createTestSession,
@@ -74,15 +74,24 @@ describe("smart-tool-guards native bash — integration", () => {
 		return session;
 	}
 
+	function enableModeGuard(): void {
+		const home = tempRoot();
+		const modeDir = join(home, ".pi", "agent", "modes", "kuafu");
+		mkdirSync(modeDir, { recursive: true });
+		writeFileSync(join(modeDir, "default.md"), "---\ntools: +@all\nsmart_guard: bash-read-only-v1\n---\nGuard fixture.\n");
+		vi.stubEnv("HOME", home);
+	}
+
 	async function guarded(root: string, router?: Router): Promise<TestSession> {
+		enableModeGuard();
 		const session = await create(root, [MODES_EXTENSION, SMART_TOOL_GUARDS_EXTENSION], router);
 		writeClassifierConfig(session, root);
-		await session.session.prompt("/mode fuxi");
 		return session;
 	}
 
 	afterEach(() => {
 		for (const session of sessions.splice(0)) session.dispose();
+		vi.unstubAllEnvs();
 		for (const root of roots.splice(0)) {
 			rmSync(root, { recursive: true, force: true });
 			expect(existsSync(root)).toBe(false);
@@ -169,7 +178,7 @@ describe("smart-tool-guards native bash — integration", () => {
 		expect(bashUpdates(session)).toBe(0);
 		expect(session.events.toolCallsFor("bash").map(({ input }) => input.command)).toEqual(commands);
 		expect(session.events.toolResultsFor("bash")).toHaveLength(commands.length);
-		const policyMessage = /^\[Smart Guard\]\[BLOCK\]\[source=policy\]\[profile=bash-read-only-v1\]\[scope=modes:fuxi\]\nBash not run: Read-only policy matched: [^\n]+\. Guard active: Fuxi plan mode requires read-only Bash\. Agent capability restriction: this agent is not authorized to run this Bash action; this does not establish a project-wide lack of access\. Report the capability limitation and that the command was not executed\.$/;
+		const policyMessage = /^\[Smart Guard\]\[BLOCK\]\[source=policy\]\[profile=bash-read-only-v1\]\[scope=modes:kuafu\]\nBash not run: Read-only policy matched: [^\n]+\. Guard active: Mode kuafu requires read-only Bash\. Agent capability restriction: this agent is not authorized to run this Bash action; this does not establish a project-wide lack of access\. Report the capability limitation and that the command was not executed\.$/;
 		expect(session.events.toolResultsFor("bash").every(
 			({ isError, text }) => isError && policyMessage.test(text),
 		)).toBe(true);
@@ -178,12 +187,12 @@ describe("smart-tool-guards native bash — integration", () => {
 
 	it.each([
 		["block", BLOCK, [
-			"[Smart Guard][BLOCK][source=classifier][profile=bash-read-only-v1][scope=modes:fuxi]",
-			`Bash not run: classifier blocked. Guard active: Fuxi plan mode requires read-only Bash.${CAPABILITY_SUFFIX}`,
+			"[Smart Guard][BLOCK][source=classifier][profile=bash-read-only-v1][scope=modes:kuafu]",
+			`Bash not run: classifier blocked. Guard active: Mode kuafu requires read-only Bash.${CAPABILITY_SUFFIX}`,
 		].join("\n")],
 		["malformed", "not-json", [
-			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:fuxi]",
-			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Fuxi plan mode requires read-only Bash.${CAPABILITY_SUFFIX}`,
+			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:kuafu]",
+			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Mode kuafu requires read-only Bash.${CAPABILITY_SUFFIX}`,
 		].join("\n")],
 	] as const)("preserves sentinel when classifier returns %s", async (_case, verdict, expectedMessage) => {
 		const root = tempRoot();
@@ -216,8 +225,8 @@ describe("smart-tool-guards native bash — integration", () => {
 		expect(session.events.toolCallsFor("bash")[0].input).toEqual({ command });
 		expect(session.events.toolResultsFor("bash")[0]).toMatchObject({ isError: true, mocked: false });
 		expect(session.events.toolResultsFor("bash")[0].text).toBe([
-			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:fuxi]",
-			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Fuxi plan mode requires read-only Bash.${CAPABILITY_SUFFIX}`,
+			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:kuafu]",
+			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Mode kuafu requires read-only Bash.${CAPABILITY_SUFFIX}`,
 		].join("\n"));
 		expect(readFileSync(join(root, "sentinel"), "utf8")).toBe("intact");
 	});
@@ -232,8 +241,8 @@ describe("smart-tool-guards native bash — integration", () => {
 
 		expect(bashUpdates(session)).toBe(0);
 		expect(session.events.toolResultsFor("bash")[0].text).toBe([
-			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:fuxi]",
-			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Fuxi plan mode requires read-only Bash.${CAPABILITY_SUFFIX}`,
+			"[Smart Guard][ERROR][source=classifier][profile=bash-read-only-v1][scope=modes:kuafu]",
+			`Bash not run: Classifier unavailable; guard failed closed. Guard active: Mode kuafu requires read-only Bash.${CAPABILITY_SUFFIX}`,
 		].join("\n"));
 		expect(readFileSync(join(root, "sentinel"), "utf8")).toBe("intact");
 	});
@@ -279,18 +288,18 @@ describe("smart-tool-guards native bash — integration", () => {
 		expect(allowSession.events.toolResultsFor("bash")[0]).toMatchObject({ text: "concurrent-allow", isError: false, mocked: false });
 		expect(blockSession.events.toolResultsFor("bash")[0]).toMatchObject({ isError: true, mocked: false });
 		expect(blockSession.events.toolResultsFor("bash")[0].text).toBe([
-			"[Smart Guard][BLOCK][source=classifier][profile=bash-read-only-v1][scope=modes:fuxi]",
-			`Bash not run: classifier blocked. Guard active: Fuxi plan mode requires read-only Bash.${CAPABILITY_SUFFIX}`,
+			"[Smart Guard][BLOCK][source=classifier][profile=bash-read-only-v1][scope=modes:kuafu]",
+			`Bash not run: classifier blocked. Guard active: Mode kuafu requires read-only Bash.${CAPABILITY_SUFFIX}`,
 		].join("\n"));
 		expect(readFileSync(join(allowRoot, "marker"), "utf8")).toBe("allow");
 		expect(readFileSync(join(blockRoot, "marker"), "utf8")).toBe("block");
 	});
 
-	it("blocks Fu Xi bash when smart-tool-guards capability is missing", async () => {
+	it("blocks guarded Bash when smart-tool-guards capability is missing", async () => {
 		const root = tempRoot();
 		writeFileSync(join(root, "sentinel"), "intact");
+		enableModeGuard();
 		const session = await create(root, [MODES_EXTENSION]);
-		await session.session.prompt("/mode fuxi");
 		await session.run(when("Missing capability", [calls("bash", { command: "pwd" }), says("Blocked.")]));
 
 		expect(bashUpdates(session)).toBe(0);

@@ -1,6 +1,6 @@
-# Agent Orchestration Across Modes
+# Agent Orchestration
 
-High-level map of how the three agent **modes** get work done by delegating to
+High-level map of how the **Kua Fu** mode gets work done by delegating to
 **subagents**. This is an overview — it links to the authoritative detail rather
 than restating it.
 
@@ -10,21 +10,19 @@ Where the details live:
 |-------|-----------------|
 | Workflow lifecycles and how-to | [`docs/guides/orchistration.md`](orchistration.md) |
 | Delegation authorization internals | [`docs/specs/mode-scoped-subagent-delegation.md`](../specs/mode-scoped-subagent-delegation.md) |
-| Mode switching, plan approval, restrictions | [`docs/specs/modes.md`](../specs/modes.md) · [`extensions/modes/README.md`](../../extensions/modes/README.md) |
+| Mode switching, restrictions | [`docs/specs/modes.md`](../specs/modes.md) · [`extensions/modes/README.md`](../../extensions/modes/README.md) |
 | `subagent` tool API (spawn / resume / supervise) | [`extensions/subagents/README.md`](../../extensions/subagents/README.md) |
 | Frontmatter fields (`delegation`, `prompt_mode`, …) | [`docs/guides/agent-frontmatter.md`](agent-frontmatter.md) |
 
 ---
 
-## Modes at a glance
+## Mode at a glance
 
 | Mode | Alias | Orchestration role |
 |------|-------|--------------------|
-| **Kua Fu 夸父** | `build` | Default build orchestrator. Intent-gates the request, routes bounded work to specialists, verifies. Uses `xuannv` for tactical planning. |
-| **Fu Xi 伏羲** | `plan` | Planner. Interview → draft → approved brief → `PLAN.md` → Di Renjie gap review → plan approval → Hou Tu handoff. Writes only `PLAN.md`/`DRAFT.md`; does not implement. |
-| **Hou Tu 后土** | `execute` | Execution conductor. Runs an approved plan as a pi-task DAG, delegating every task; verifies through a final gate wave. Writes no code directly. |
+| **Kua Fu 夸父** | `build` | Default build orchestrator. Intent-gates the request, routes bounded work to specialists, verifies. Uses `xuannv` for tactical planning and the [`deep-plan`](../../agent-graphs/README.md#deep-plan) agent graph for big or complicated features. |
 
-Details of each mode's lifecycle, restrictions, and gates are in
+Details of the mode's lifecycle, restrictions, and gates are in
 [`orchistration.md`](orchistration.md) and
 [`modes.md`](../specs/modes.md).
 
@@ -57,27 +55,12 @@ Roles and tool posture are defined in the [agent definitions](../../agents/AGENT
 ## Delegation matrix
 
 Each mode's `delegation` frontmatter defines
-which subagents it may delegate to: [`kuafu`](../../modes/kuafu/default.md),
-[`fuxi`](../../modes/fuxi/default.md), [`houtu`](../../modes/houtu/default.md).
+which subagents it may delegate to: [`kuafu`](../../modes/kuafu/default.md).
 
 Delegation is **mode-scoped and fail-closed**: `delegation` rules fold left to
 right into the permitted set, and any target outside the resolved set is denied at every
 spawn ingress (a denial reports the permitted targets). Full model:
 [mode-scoped-subagent-delegation.md](../specs/mode-scoped-subagent-delegation.md).
-
----
-
-## Cross-mode transitions
-
-| Transition | Trigger | Mechanism |
-|------------|---------|-----------|
-| Fu Xi → Hou Tu | plan approved | `plan_approve` → `/handoff:start-work` opens a child session seeded `agent-mode: houtu`. |
-| Kua Fu → Fu Xi | plan-first work | User switches with `/mode fuxi`. Kua Fu does **not** spawn Fu Xi as a subagent. |
-| Any → any | manual | `/mode <name>` or the other switching entry points in [modes.md](../specs/modes.md). |
-
-`fuxi` and `houtu` are **modes, not spawnable subagents** — moving between them is a
-mode switch (or the approval bridge), never a `subagent` call. See
-[modes.md](../specs/modes.md) for switching details.
 
 ---
 
@@ -89,6 +72,4 @@ The orchestrator owns final acceptance in every mode. Kua Fu and ultrawork add a
 finish gate, the [gate-review](../../modes/kuafu/skills/gate-review/SKILL.md) skill
 ([ADR 0006](../adr/0006-kuafu-finish-gate-uses-two-isolated-review-axes.md)):
 `direnjie` reviews the change against the agreed spec and `taishang` against
-documented standards, in parallel. Hou Tu's
-per-task and final-gate verification is detailed in
-[orchistration.md](orchistration.md).
+documented standards, in parallel.

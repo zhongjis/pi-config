@@ -200,8 +200,8 @@ describe("handoff extension", () => {
 		const complete = mock.getCommand("handoff:mode")?.getArgumentCompletions;
 
 		expect(complete?.("")?.map((item) => item.value)).toEqual(MODES);
-		expect(complete?.("fu")?.map((item) => item.value)).toEqual(["fuxi"]);
-		expect(complete?.("fuxi continue work")).toBeNull();
+		expect(complete?.("ku")?.map((item) => item.value)).toEqual(["kuafu"]);
+		expect(complete?.("kuafu continue work")).toBeNull();
 	});
 
 	it("hands off immediately with the target mode from handoff:mode", async () => {
@@ -210,10 +210,10 @@ describe("handoff extension", () => {
 			await initExtension(mock);
 			const { ctx, replacementUi, appendedCustomEntries } = createCommandContext();
 
-			await mock.executeCommand("handoff:mode", 'fuxi -no-summarize "ship feature"', ctx);
+			await mock.executeCommand("handoff:mode", 'kuafu -no-summarize "ship feature"', ctx);
 
 			expect(ctx.newSession).toHaveBeenCalledTimes(1);
-			expect(appendedCustomEntries).toEqual([{ customType: "agent-mode", data: { mode: "fuxi" } }]);
+			expect(appendedCustomEntries).toEqual([{ customType: "agent-mode", data: { mode: "kuafu" } }]);
 			expect(replacementUi.setEditorText.mock.calls[0][0]).toContain("ship feature");
 		});
 	});
@@ -234,7 +234,7 @@ describe("handoff extension", () => {
 		await initExtension(mock);
 		const { ctx, ui } = createCommandContext();
 
-		await mock.executeCommand("handoff:mode", "fuxi", ctx);
+		await mock.executeCommand("handoff:mode", "kuafu", ctx);
 
 		expect(ctx.newSession).not.toHaveBeenCalled();
 		expect(ui.notify).toHaveBeenCalledWith(expect.stringContaining("Usage: /handoff"), "error");
@@ -246,48 +246,15 @@ describe("handoff extension", () => {
 			await initExtension(mock);
 			const { ctx, replacementUi, appendedCustomEntries } = createCommandContext();
 
-			await mock.executeCommand("handoff", '-mode houtu -no-summarize "ship feature"', ctx);
+			await mock.executeCommand("handoff", '-mode build -no-summarize "ship feature"', ctx);
 
 			expect(ctx.newSession).toHaveBeenCalledTimes(1);
-			expect(appendedCustomEntries).toEqual([{ customType: "agent-mode", data: { mode: "houtu" } }]);
+			expect(appendedCustomEntries).toEqual([{ customType: "agent-mode", data: { mode: "kuafu" } }]);
 			expect(replacementUi.setEditorText).toHaveBeenCalledTimes(1);
 			expect(replacementUi.setEditorText.mock.calls[0][0]).toContain("ship feature");
 		});
 	});
 
-	it("bridges prepared handoff requests into handoff:start-work without duplicate attempts", async () => {
-		await withTempHome(async () => {
-			const mock = createMockPi();
-			await initExtension(mock);
-			const runtime = await import("../runtime.js");
-			const { ctx, replacementUi, appendedCustomEntries } = createCommandContext({ sessionFile: "/repo/.pi/sessions/plan.jsonl" });
-
-			const reply = await runtime.requestDirectHandoffBridge(mock.pi as never, {
-				sessionFile: "/repo/.pi/sessions/plan.jsonl",
-				goal: "ship feature",
-				mode: "houtu",
-				summarize: false,
-				source: "modes",
-			});
-
-			expect(reply).toEqual({
-				success: true,
-				data: {
-					command: "/handoff:start-work",
-					sessionFile: "/repo/.pi/sessions/plan.jsonl",
-					source: "modes",
-				},
-			});
-
-			await mock.executeCommand("handoff:start-work", "", ctx);
-
-			expect(ctx.newSession).toHaveBeenCalledTimes(1);
-			expect(appendedCustomEntries).toEqual([{ customType: "agent-mode", data: { mode: "houtu" } }]);
-			expect(replacementUi.setEditorText).toHaveBeenCalledTimes(1);
-			expect(replacementUi.setEditorText.mock.calls[0][0]).toContain("ship feature");
-			expect(mock.sendUserMessage).not.toHaveBeenCalled();
-		});
-	});
 
 	it("summarizes with selected model and remembers the last summary model", async () => {
 		await withTempHome(async (tempHome) => {
@@ -384,7 +351,7 @@ describe("handoff extension", () => {
 		const mock = createMockPi();
 		await initExtension(mock, "rpc");
 
-		for (const name of ["handoff", "handoff:mode", "handoff:start-work"]) expect(mock.getCommand(name)).toBeUndefined();
+		for (const name of ["handoff", "handoff:mode"]) expect(mock.getCommand(name)).toBeUndefined();
 		expect(mock.getCommand("handoff:file")).toBeDefined();
 	});
 

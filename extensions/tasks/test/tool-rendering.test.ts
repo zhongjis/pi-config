@@ -172,7 +172,7 @@ describe("Task tool rendering", () => {
 
     const update = collapsed(
       tool,
-      "Updated 1 task: #2 (status, owner) [warning: reserved metadata keys ignored: _piWorkflowPhase]",
+      "Updated 1 task: #2 (status, owner) [warning: dependency blocked]",
       { op: "update" },
     );
     expect(update).toContain("action: updated 1 · #2 (status, owner)");

@@ -238,10 +238,9 @@ After the rules apply:
 
 - tools from trusted internal sources (`<inline:…>`, `<sdk:…>`) are always allowed;
 - nested subagent controls ([`NESTED_SUBAGENT_TOOL_NAMES`](../../extensions/lib/active-tools.ts)) require `delegation` rules that resolve to at least one valid target; Subagent sessions never receive them (see [Delegation](#delegation-fields));
-- goal tools require Goal access;
-- plan tools are granted only in Fu Xi.
+- goal tools require Goal access.
 
-`+@all` therefore cannot enable recursion or plan-only tools.
+`+@all` therefore cannot enable recursion.
 
 ### Diagnostics
 

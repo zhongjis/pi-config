@@ -15,81 +15,16 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { loadHandoffConfig, updateHandoffConfig } from "./config.js";
 import { isTui } from "../lib/mode.js";
-import { rpcCall, registerRpcHandler } from "../lib/rpc.js";
 import { MODE_ALIASES, MODES } from "../modes/src/constants.js";
 import type { Mode } from "../modes/src/types.js";
 
 export type HandoffMode = Mode;
 type HandoffModeState = { mode?: HandoffMode };
-type PendingPreparedHandoff = {
-  sessionFile: string;
-  args: ParsedHandoffArgs;
-  source?: string;
-};
-type PendingPreparedHandoffsGlobal = Map<string, PendingPreparedHandoff>;
 type SummaryModelChoice = { value: string; model: any };
 type SetupSessionManager = {
   appendCustomEntry?: (customType: string, data?: unknown) => unknown;
 };
 
-export interface DirectHandoffBridgeRequest {
-  sessionFile: string;
-  goal: string;
-  mode: HandoffMode;
-  summarize: boolean;
-  source?: string;
-}
-
-export type DirectHandoffBridgeReply =
-  | {
-      success: true;
-      data: { command: string; sessionFile: string; source?: string };
-    }
-  | { success: false; error: string };
-
-export type PreparedHandoffArgsResolver = (
-  ctx: ExtensionCommandContext,
-) => ParsedHandoffArgs | null;
-const PREPARED_HANDOFF_RESOLVER_KEY = Symbol.for(
-  "pi-config-handoff-args-resolver",
-);
-
-export function setPreparedHandoffArgsResolver(
-  resolver: PreparedHandoffArgsResolver | null,
-): void {
-  if (resolver) {
-    (globalThis as Record<PropertyKey, unknown>)[
-      PREPARED_HANDOFF_RESOLVER_KEY
-    ] = resolver;
-  } else {
-    delete (globalThis as Record<PropertyKey, unknown>)[
-      PREPARED_HANDOFF_RESOLVER_KEY
-    ];
-  }
-}
-
-function getPreparedHandoffArgsResolver(): PreparedHandoffArgsResolver | null {
-  const resolver = (globalThis as Record<PropertyKey, unknown>)[
-    PREPARED_HANDOFF_RESOLVER_KEY
-  ];
-  return typeof resolver === "function"
-    ? (resolver as PreparedHandoffArgsResolver)
-    : null;
-}
-const PENDING_PREPARED_HANDOFFS_GLOBAL_KEY = Symbol.for(
-  "pi-config-handoff-prepared",
-);
-// Stores the handoff startup prompt across the session switch boundary.
-// pi.sendUserMessage() after ctx.newSession() routes to the OLD (disposed)
-// AgentSession — each extension loading gets its own runtime closure. Instead,
-// we stash the prompt here and the NEW session's session_start handler picks
-// it up via consumeHandoffStartupPrompt() on the fresh pi instance.
-const HANDOFF_STARTUP_PROMPT_KEY = Symbol.for(
-  "pi-config-handoff-startup-prompt",
-);
-// DIRECT_HANDOFF_BRIDGE_CHANNEL removed — channel name is built internally by rpcCall/registerRpcHandler
-const DIRECT_HANDOFF_BRIDGE_TIMEOUT_MS = 1000;
-const DIRECT_HANDOFF_COMMAND = "/handoff:start-work";
 const HANDOFF_MODES: readonly HandoffMode[] = MODES;
 const HANDOFF_MODE_ALIASES: Record<string, HandoffMode> = MODE_ALIASES;
 const SUMMARY_SYSTEM_PROMPT = `You are a context transfer assistant. Given a conversation history and the user's goal for a new thread, generate a focused prompt that:
@@ -161,82 +96,6 @@ export interface ParsedHandoffArgs {
 
 export function getHandoffUsage(): string {
   return "Usage: /handoff [-mode <name>] [-no-summarize] <goal>";
-}
-
-export function getPreparedHandoffCommand(): string {
-  return DIRECT_HANDOFF_COMMAND;
-}
-
-// ---------------------------------------------------------------------------
-// Handoff startup prompt — crosses session switch boundary via globalThis.
-// The NEW extension's session_start handler consumes this.
-// ---------------------------------------------------------------------------
-
-export function consumeHandoffStartupPrompt(): string | null {
-  const raw = (globalThis as Record<PropertyKey, unknown>)[
-    HANDOFF_STARTUP_PROMPT_KEY
-  ];
-  delete (globalThis as Record<PropertyKey, unknown>)[
-    HANDOFF_STARTUP_PROMPT_KEY
-  ];
-  if (typeof raw !== "string" || !raw) return null;
-  return raw;
-}
-
-export async function requestDirectHandoffBridge(
-  pi: ExtensionAPI,
-  request: DirectHandoffBridgeRequest,
-): Promise<DirectHandoffBridgeReply> {
-  try {
-    const data = await rpcCall<{
-      command: string;
-      sessionFile: string;
-      source?: string;
-    }>(
-      pi,
-      "handoff",
-      "prepare",
-      { request },
-      { timeout: DIRECT_HANDOFF_BRIDGE_TIMEOUT_MS },
-    );
-    return { success: true, data };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : String(error),
-    };
-  }
-}
-
-export function registerDirectHandoffBridge(pi: ExtensionAPI): () => void {
-  return registerRpcHandler(pi, "handoff", "prepare", (raw, _requestId) => {
-    const params = raw as { request?: DirectHandoffBridgeRequest } | null;
-    const pending = normalizeDirectHandoffBridgeRequest(params?.request);
-    setPendingPreparedHandoff(pending);
-    return {
-      command: DIRECT_HANDOFF_COMMAND,
-      sessionFile: pending.sessionFile,
-      ...(pending.source ? { source: pending.source } : {}),
-    };
-  });
-}
-
-export async function runPreparedHandoffCommand(
-  pi: ExtensionAPI,
-  ctx: ExtensionCommandContext,
-): Promise<string | undefined> {
-  const currentSessionFile = ctx.sessionManager.getSessionFile();
-  if (!currentSessionFile) {
-    return "Current session file is unavailable for prepared handoff.";
-  }
-
-  const pending = getPendingPreparedHandoff(currentSessionFile);
-  const args = pending?.args ?? getPreparedHandoffArgsResolver()?.(ctx);
-  if (!args) {
-    return `No prepared handoff found for this session. Prepare Hou Tu handoff first, then run ${DIRECT_HANDOFF_COMMAND}.`;
-  }
-
-  return await runHandoffCommand(pi, ctx, args);
 }
 
 export function parseHandoffArgs(
@@ -353,10 +212,6 @@ export async function runHandoffCommand(
     return `Handoff failed: ${error instanceof Error ? error.message : String(error)}`;
   }
 
-  if (currentSessionFile) {
-    clearPendingPreparedHandoff(currentSessionFile);
-  }
-
   return undefined;
 }
 
@@ -451,115 +306,6 @@ export async function runHandoffFileCommand(
 
   ctx.ui.notify(`Handoff document written to ${filePath}`, "info");
   return undefined;
-}
-
-export function buildPlanExecutionGoal(planPath: string): string {
-  return [
-    `Execute work described in approved plan at ${planPath}.`,
-    "",
-    "Requirements:",
-    "- Read the full plan before making changes.",
-    "- Register the plan as tracked pi-tasks: one pi-task per top-level plan task plus final verification gates.",
-    "- Batch-create all tasks as pending and wire their dependency graph.",
-    "- Treat waves as labels; derive runnable work from the dependency graph.",
-    "- Treat PLAN as the durable source of truth and Task as its synchronized runtime mirror: pending -> in_progress -> parent verified -> completed plus PLAN checked.",
-    "- For each runnable set, launch independent implementation tasks as multiple foreground `subagent` calls in one assistant response; they execute concurrently while you block until all return.",
-    "- Reserve background `subagent` calls for non-blocking exploration or research, never implementation parallelism.",
-    "- If running fewer than all runnable tasks, record the specific dependency or file/path conflict that forced serialization.",
-    "- Parent initializes and curates local://{plan-name}/notepads/ with learnings.md, decisions.md, issues.md, and blockers.md.",
-    "- All workers read only relevant shared notepad entries.",
-    "- Mutation-capable workers append only relevant findings to the appropriate notepad and preserve unrelated entries.",
-    "- Read-only researchers return findings to the parent for curation.",
-    "- Parent rereads relevant notes and independently verifies them; notepad entries remain worker claims until verification.",
-    "- Shared Agent-tree storage is same-user collaboration, not sandbox or security isolation.",
-    "- Delegate every product-code, test-file, documentation, and git mutation; parent retains verification plus PLAN, Task, and notepad orchestration-state mutations.",
-    "- Every worker prompt contains exactly six top-level sections, with capability-aware shared-note instructions under CONTEXT.",
-    "- Re-read relevant files from current repo state before changing anything.",
-    "- For each task, identify files to change, expected behavior, and verification.",
-    "- Verify each completed pi-task yourself before checking off PLAN.md; pi-task completed is not proof.",
-    "- Final owners are fixed: F1 taishang; F2 parent code-quality gate; F3 parent manual QA; F4 direnjie.",
-    "- On rejection, leave its Task in_progress and PLAN row unchecked, repair the responsible implementation workstream, then rerun every invalidated gate.",
-    "- Surface all four approvals, then wait for the user's explicit okay before declaring complete.",
-    "- Resume salvageable Agent sessions. Start fresh only when the prior session is unavailable or unsalvageable, and include its failure context; consult taishang before attempt 3.",
-    "- Continue until every normal task is verified and every Final Verification Wave verdict is APPROVE, or until truly blocked.",
-  ].join("\n");
-}
-
-function getPendingPreparedHandoffsGlobal(): PendingPreparedHandoffsGlobal {
-  const existing = (globalThis as Record<PropertyKey, unknown>)[
-    PENDING_PREPARED_HANDOFFS_GLOBAL_KEY
-  ];
-  if (existing instanceof Map) {
-    return existing as PendingPreparedHandoffsGlobal;
-  }
-
-  const prepared = new Map<string, PendingPreparedHandoff>();
-  (globalThis as Record<PropertyKey, unknown>)[
-    PENDING_PREPARED_HANDOFFS_GLOBAL_KEY
-  ] = prepared;
-  return prepared;
-}
-
-function getPendingPreparedHandoff(
-  sessionFile: string,
-): PendingPreparedHandoff | null {
-  return getPendingPreparedHandoffsGlobal().get(sessionFile) ?? null;
-}
-
-function setPendingPreparedHandoff(pending: PendingPreparedHandoff): void {
-  getPendingPreparedHandoffsGlobal().set(pending.sessionFile, pending);
-}
-
-function clearPendingPreparedHandoff(sessionFile: string): void {
-  const prepared = getPendingPreparedHandoffsGlobal();
-  prepared.delete(sessionFile);
-  if (prepared.size === 0) {
-    delete (globalThis as Record<PropertyKey, unknown>)[
-      PENDING_PREPARED_HANDOFFS_GLOBAL_KEY
-    ];
-  }
-}
-
-function normalizeDirectHandoffBridgeRequest(
-  request?: DirectHandoffBridgeRequest,
-): PendingPreparedHandoff {
-  if (!request) {
-    throw new Error("Missing handoff bridge request.");
-  }
-
-  const sessionFile =
-    typeof request.sessionFile === "string" ? request.sessionFile.trim() : "";
-  if (!sessionFile) {
-    throw new Error("Missing handoff bridge session file.");
-  }
-
-  const goal = stripMatchingQuotes(
-    typeof request.goal === "string" ? request.goal.trim() : "",
-  );
-  if (!goal) {
-    throw new Error("Missing handoff goal.");
-  }
-
-  const mode = resolveMode(request.mode);
-  if (!mode) {
-    throw new Error(
-      `Unknown mode: "${String(request.mode)}". Available: ${HANDOFF_MODES.join(", ")}`,
-    );
-  }
-
-  if (typeof request.summarize !== "boolean") {
-    throw new Error("Handoff summarize must be boolean.");
-  }
-
-  const source =
-    typeof request.source === "string"
-      ? request.source.trim() || undefined
-      : undefined;
-  return {
-    sessionFile,
-    args: { goal, mode, summarize: request.summarize },
-    source,
-  };
 }
 
 function stripMatchingQuotes(value: string): string {

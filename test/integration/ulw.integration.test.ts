@@ -11,7 +11,6 @@ import * as path from "node:path";
 const PROJECT_ROOT = path.resolve(__dirname, "../..");
 const ULW_EXTENSION = path.resolve(PROJECT_ROOT, "extensions/ulw/index.ts");
 const MODES_EXTENSION = path.resolve(PROJECT_ROOT, "extensions/modes/src/index.ts");
-const SMART_TOOL_GUARDS_EXTENSION = path.resolve(PROJECT_ROOT, "extensions/smart-tool-guards/index.ts");
 
 const MOCK_TOOLS = {
 	bash: (params: Record<string, unknown>) => `$ ${params.command}\nok`,
@@ -19,13 +18,6 @@ const MOCK_TOOLS = {
 	write: "mock written",
 	edit: "mock edited",
 };
-
-/**
- * Switch mode via /mode command (requires modes extension loaded).
- */
-async function switchMode(t: TestSession, mode: string): Promise<void> {
-	await (t.session as any).prompt(`/mode ${mode}`);
-}
 
 describe("ulw extension — integration", () => {
 	let t: TestSession;
@@ -102,29 +94,6 @@ describe("ulw extension — integration", () => {
 
 	// ── Mode gating with modes extension ────────────────────────
 
-	it("skips injection in fuxi mode while smart guard permits safe bash", async () => {
-		t = await createTestSession({
-			extensions: [MODES_EXTENSION, SMART_TOOL_GUARDS_EXTENSION, ULW_EXTENSION],
-			mockTools: MOCK_TOOLS,
-			propagateErrors: false,
-		});
-
-		await switchMode(t, "fuxi");
-
-		// Fu Xi suppresses ultrawork injection; smart guard independently allows
-		// this deterministic read-only command through built-in bash.
-		await t.run(
-			when("ulw check status", [
-				calls("bash", { command: "git status" }),
-				says("Status checked."),
-			]),
-		);
-
-		expect(t.events.messages.filter((m) => "customType" in m && m.customType === "ultrawork")).toHaveLength(0);
-		expect(t.events.blockedCalls()).toHaveLength(0);
-		expect(t.events.toolResultsFor("bash")).toHaveLength(1);
-	});
-
 	it("activates normally in kuafu mode (with modes extension)", async () => {
 		t = await createTestSession({
 			extensions: [MODES_EXTENSION, ULW_EXTENSION],
@@ -137,28 +106,6 @@ describe("ulw extension — integration", () => {
 			when("ulw fix the tests", [
 				calls("bash", { command: "pnpm test" }),
 				says("Tests fixed."),
-			]),
-		);
-
-		expect(t.events.messages.filter((m) => "customType" in m && m.customType === "ultrawork")).toHaveLength(1);
-		const bashResults = t.events.toolResultsFor("bash");
-		expect(bashResults).toHaveLength(1);
-	});
-
-	it("activates after switching back to kuafu from fuxi", async () => {
-		t = await createTestSession({
-			extensions: [MODES_EXTENSION, ULW_EXTENSION],
-			mockTools: MOCK_TOOLS,
-			propagateErrors: false,
-		});
-
-		await switchMode(t, "fuxi");
-		await switchMode(t, "kuafu");
-
-		await t.run(
-			when("ulw deploy the app", [
-				calls("bash", { command: "npm run build" }),
-				says("Deployed."),
 			]),
 		);
 

@@ -1,7 +1,7 @@
 import { Type } from "typebox";
 import { filterBlockers } from "../../../lib/blocker.js";
 import { type TaskUpdateFields, updateTask } from "../lifecycle/fsm-dispatch.js";
-import { buildTaskMetadata, type SessionStateContext, sanitizeUserMetadata, textResult } from "../lifecycle/store-glue.js";
+import { textResult } from "../lifecycle/store-glue.js";
 import type { Task } from "../types.js";
 import { TASK_TOOL_DESCRIPTION } from "./description.js";
 import { renderTaskToolCall, renderTaskToolResult } from "./rendering.js";
@@ -115,7 +115,6 @@ function pluralTasks(n: number): string {
 function executeCreate(
   runtime: TaskToolDeps["runtime"],
   items: CreateItem[] | undefined,
-  ctx: SessionStateContext | undefined,
 ) {
   if (!Array.isArray(items) || items.length === 0) {
     throw new Error("Task create requires a non-empty `tasks` array");
@@ -130,9 +129,8 @@ function executeCreate(
 
   const created: Array<{ id: string; subject: string }> = [];
   for (const item of items) {
-    const { metadata } = buildTaskMetadata(item.metadata, ctx ?? (runtime.latestCtx as SessionStateContext | undefined));
     const activeForm = nonEmptyString(item.activeForm) ? item.activeForm : undefined;
-    const task = runtime.store.create(item.subject as string, item.description as string, activeForm, metadata);
+    const task = runtime.store.create(item.subject as string, item.description as string, activeForm, item.metadata);
     created.push({ id: task.id, subject: task.subject });
   }
   runtime.widget.update();
@@ -177,17 +175,8 @@ function executeUpdate(runtime: TaskToolDeps["runtime"], items: UpdateItem[] | u
       ...(rawFields as Record<string, unknown>),
       status: rawFields.status as TaskUpdateFields["status"],
     };
-    const warnings: string[] = [];
-
-    if (rawFields.metadata !== undefined) {
-      const sanitized = sanitizeUserMetadata(rawFields.metadata);
-      nextFields.metadata = sanitized.metadata;
-      if (sanitized.ignoredKeys.length > 0) warnings.push(`reserved metadata keys ignored: ${sanitized.ignoredKeys.join(", ")}`);
-    }
-
     try {
-      const { task, changedFields, warnings: updateWarnings } = updateTask(runtime, taskId, nextFields, "agent");
-      warnings.push(...updateWarnings);
+      const { task, changedFields, warnings } = updateTask(runtime, taskId, nextFields, "agent");
 
       if (!task && changedFields.length === 0) {
         rejected.push(`#${taskId} (not found)`);
@@ -258,14 +247,13 @@ export function registerTaskTool({ pi, runtime }: TaskToolDeps) {
       return renderTaskToolResult(result, options, theme, context);
     },
 
-    execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+    execute(_toolCallId, params, _signal, _onUpdate) {
       const op = (params as { op?: string }).op;
       switch (op) {
         case "create":
           return Promise.resolve(executeCreate(
             runtime,
             (params as { tasks?: CreateItem[] }).tasks,
-            (ctx ?? runtime.latestCtx) as SessionStateContext | undefined,
           ));
         case "update":
           return Promise.resolve(executeUpdate(runtime, (params as { tasks?: UpdateItem[] }).tasks));

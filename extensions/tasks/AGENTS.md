@@ -5,7 +5,7 @@ Maintain persistent task tracking, dependencies, and task supervision state.
 ## Ownership
 
 - Owns the `Task` tool, task store, widget, continuation state, and task RPC handlers.
-- Planning producers and handoff callers retain their own orchestration responsibilities.
+- Task callers retain their own orchestration responsibilities.
 
 ## Local Contracts
 

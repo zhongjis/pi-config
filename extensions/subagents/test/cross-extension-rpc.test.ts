@@ -401,7 +401,7 @@ describe("spawn RPC delegation policy", () => {
         type: "custom",
         customType: "agent-mode",
         data: {
-          mode: "fuxi",
+          mode: "kuafu",
           delegationPolicy: { version: 2, rules: [{ sign: "+", selector: "chengfeng" }] },
         },
       },
@@ -423,7 +423,7 @@ describe("spawn RPC delegation policy", () => {
 
   it("fails closed when an active mode has no resolvable policy", async () => {
     const entries = [
-      { type: "custom", customType: "agent-mode", data: { mode: "fuxi" } },
+      { type: "custom", customType: "agent-mode", data: { mode: "kuafu" } },
     ];
     deps = { events, pi: { events }, getCtx: () => ctxWithEntries(entries), manager };
     registerRpcHandlers(deps);

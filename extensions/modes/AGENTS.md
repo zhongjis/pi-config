@@ -1,10 +1,10 @@
 ## Purpose
 
-Construct mode-specific runtime behavior and manage planning approval/handoff.
+Construct mode-specific runtime behavior.
 
 ## Ownership
 
-- Owns mode selection, prompt assembly, model overrides, skill discovery, and planning tools.
+- Owns mode selection, prompt assembly, model overrides, and skill discovery.
 - [Mode assets](../../modes/) own persona prompts and mode-owned skills; this runtime consumes them.
 
 ## Local Contracts
@@ -12,7 +12,7 @@ Construct mode-specific runtime behavior and manage planning approval/handoff.
 - Mode colors (`MODE_COLORS` in [constants](src/constants.ts)) are intentionally hardcoded 24-bit SGR; MUST NOT migrate them to theme tokens or theme APIs.
 
 - Mode prompts MUST retain global AGENTS rules and shared frontmatter semantics.
-- Mode tool access MUST resolve `tools:` rules through shared `resolveToolAccess`; this decides permission only, never activation — Pi and owning extensions activate tools (see [`active-tools.ts`](../lib/active-tools.ts)). `mode_tool_ceiling` MUST stay active (re-added on `turn_end` when replaced) to hide declared-but-unpermitted tools; the `tool_call` guard MUST veto every unpermitted call, top-level and nested. NEVER prune the active set per turn. A missing or invalid mode file MUST fail closed (no tools permitted; invalid-file errors notified). Fu Xi plan tools are permitted only in `fuxi`; subagent sessions are left to their own frontmatter scope.
+- Mode tool access MUST resolve `tools:` rules through shared `resolveToolAccess`; this decides permission only, never activation — Pi and owning extensions activate tools (see [`active-tools.ts`](../lib/active-tools.ts)). `mode_tool_ceiling` MUST stay active (re-added on `turn_end` when replaced) to hide declared-but-unpermitted tools; the `tool_call` guard MUST veto every unpermitted call, top-level and nested. NEVER prune the active set per turn. A missing or invalid mode file MUST fail closed (no tools permitted; invalid-file errors notified). Subagent sessions are left to their own frontmatter scope.
 - The mode body MUST be published only as `event.systemPromptOptions.sections.modes` (never a returned `systemPrompt`); `prompt_mode` does not apply to modes.
 - `{{agentRoster}}` is the only expanded placeholder. Presence MUST be decided from the family-resolved body each run, and expansion MUST go through the subagents bridge's `renderAgentRoster` with the run's `systemPromptOptions` (empty when absent) so subagents owns the hint and tool-description placement ([agent-roster.ts](src/agent-roster.ts)).
 - Session model and effort (thinking-level) overrides MUST NOT rewrite mode frontmatter; they are captured from `/mode-model` and manual mid-session model/effort picks, persist with mode state, and clear via `/mode-model --reset`.
@@ -20,8 +20,6 @@ Construct mode-specific runtime behavior and manage planning approval/handoff.
 - Runtime quota/rate-limit/access-denied fallback MUST use the override or active mode chain after native settlement, with the shared lib coordinator; no chain means no recovery. Apply the next candidate's thinking/Fast defaults without replaying the prompt.
 - The selected effective model candidate defaults Fast on only with terminal `:fast`; otherwise off. Validate explicit on before applying/committing mode changes; unsupported capability MUST NOT select a fallback.
 - Persist defaults/user overrides as `fast-policy` entries. Shared resolution gives the latest session-wide user setting precedence over current-branch mode defaults. Mode transitions (even same-model), model override/reset, and runtime fallback update defaults only; they MUST NOT override explicit `/fast`, including off. Emit `fast:policy-changed` only for session-scoped UI refresh; requests read durable policy.
-- Runtime scaffold wave guidance MUST follow [Fu Xi's task-sizing contract](../../modes/fuxi/AGENTS.md), not numeric quotas.
-- Approval/review flow MUST precede approved-plan handoff to execution.
 
 - Modes MUST consume [Goal-owned access](../goal/src/goal/access.ts) before each first model request and intersect it with mode policy for permission only. ULW/manual activation NEVER widens allowlists; restored unfinished Goal management does not require ULW. Goal owns activation of its own tools per Goal access; modes only gate permission.
 

@@ -10,10 +10,10 @@ import { createFastSession } from "./helpers/fast-session.js";
 
 const beta = "fast-mode-2026-02-01";
 
-it("real mode hooks: user off survives prompts/reload and same-model transitions; headers never mutate", async () => {
+it("real mode hooks: user off survives prompts/reload and mode re-selection; headers never mutate", async () => {
 	const modes: ExtensionFactory = (pi) => {
 		const state = new ModeStateManager(pi);
-		vi.spyOn(state, "loadConfig").mockImplementation((mode) => ({ body: "Test mode", toolRules: [], model: `anthropic/claude-opus-4-8${mode === "kuafu" ? ":fast" : ""}` }));
+		vi.spyOn(state, "loadConfig").mockReturnValue({ body: "Test mode", toolRules: [], model: "anthropic/claude-opus-4-8:fast" });
 		registerModeCommands(pi, state);
 		registerModeHooks(pi, state);
 	};
@@ -34,9 +34,6 @@ it("real mode hooks: user off survives prompts/reload and same-model transitions
 		await t.session.prompt("after reload");
 		expect(t.requests.at(-1)?.payload.speed).toBeUndefined();
 		expect(readFastPolicy(t.session.sessionManager.getBranch())).toMatchObject({ source: "user", enabled: false });
-		await t.session.prompt("/mode houtu");
-		await t.session.prompt("houtu off");
-		expect(t.requests.at(-1)?.payload.speed).toBeUndefined();
 		await t.session.prompt("/mode kuafu");
 		await t.session.prompt("still off in kuafu");
 		expect(t.requests.at(-1)?.payload.speed).toBeUndefined();

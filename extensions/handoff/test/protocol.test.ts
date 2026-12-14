@@ -10,38 +10,31 @@ vi.mock("@earendil-works/pi-coding-agent", () => ({
   serializeConversation: () => "[]",
 }));
 
-import { buildPlanExecutionGoal, parseHandoffArgs } from "../runtime.js";
+import { parseHandoffArgs } from "../runtime.js";
 
 describe("handoff argument parsing", () => {
   it("parses named flags and defaults", () => {
-    const parsed = parseHandoffArgs('-mode houtu -no-summarize "ship feature"');
+    const parsed = parseHandoffArgs('-mode build -no-summarize "ship feature"');
     expect(parsed).toEqual({
       ok: true,
       value: {
         goal: "ship feature",
-        mode: "houtu",
+        mode: "kuafu",
         summarize: false,
       },
     });
   });
 
-  it("decodes JSON-stringified goals for command-ready plan handoff prompts", () => {
+  it("decodes JSON-stringified goals for command-ready handoff prompts", () => {
     const goal = "Line one\nLine two";
-    const parsed = parseHandoffArgs(`-mode houtu -no-summarize ${JSON.stringify(goal)}`);
+    const parsed = parseHandoffArgs(`-mode kuafu -no-summarize ${JSON.stringify(goal)}`);
     expect(parsed).toEqual({
       ok: true,
       value: {
         goal,
-        mode: "houtu",
+        mode: "kuafu",
         summarize: false,
       },
     });
-  });
-});
-
-describe("plan execution goal builder", () => {
-  it("inserts the plan path into the goal", () => {
-    const goal = buildPlanExecutionGoal("/tmp/PLAN.md");
-    expect(goal).toMatch(/\/tmp\/PLAN\.md/);
   });
 });

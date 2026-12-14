@@ -247,7 +247,7 @@ export async function createTestSession(options: TestSessionOptions = {}): Promi
 					// content — not the original Error object. Pi does not yet export a
 					// typed block error, so message-string matching is the only option
 					// at this layer. Keep in sync with isBlockedError() in mock-tools.ts.
-					if (resultText.includes("blocked") || resultText.includes("Plan mode")) {
+					if (resultText.includes("blocked")) {
 						lastCall.blocked = true;
 						lastCall.blockReason = resultText;
 					}

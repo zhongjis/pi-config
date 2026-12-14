@@ -86,23 +86,7 @@ Token efficiency matters. But not at the cost of work quality or human cognitive
 
 **The human should only need to say what they want. Everything else is the agent's job.**
 
-Two approaches achieve this:
-
-### Approach 1: Fu Xi → Hou Tu (Interview Mode)
-
-You say: "I want to add authentication."
-
-Fu Xi:
-
-- Researches your codebase to understand existing patterns
-- Asks clarifying questions based on actual findings
-- Surfaces edge cases you hadn't considered
-- Documents decisions as you make them
-- Produces a complete, reviewed plan that Hou Tu executes
-
-**You provide intent. The agent provides structure.**
-
-### Approach 2: Kua Fu (Just Do It Mode)
+### Kua Fu
 
 You say: "add authentication", or "ulw add authentication" for ultrawork.
 
@@ -116,7 +100,9 @@ Kua Fu:
 
 **You provide intent. The agent handles everything.**
 
-In both cases, the human's job is to **express what they want**, not to manage how it gets done.
+For big or complicated features, Kua Fu plans first with the [`deep-plan`](../agent-graphs/README.md#deep-plan) agent graph: it settles only the decisions you own, presents a reviewed plan, and executes it after your go-ahead.
+
+The human's job is to **express what they want**, not to manage how it gets done.
 
 ### Attention Is the Budget
 
@@ -182,9 +168,8 @@ Everything in Panda Harness is designed to make this loop work:
 
 | Feature                                                                                   | Purpose                                                        |
 | ----------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| [Fu Xi](../modes/fuxi/default.md)                                                         | Extract intent through interview; produce a reviewed plan      |
-| [Hou Tu](../modes/houtu/default.md)                                                       | Execute an approved plan                                       |
 | [Kua Fu](../modes/kuafu/default.md)                                                       | Classify intent, route work, verify evidence, accept           |
+| [Deep plan](../agent-graphs/README.md#deep-plan)                                          | Produce a reviewed plan for big features before execution      |
 | [Ultrawork](../extensions/ulw/README.md)                                                  | Intensify Kua Fu to keep going until verified complete         |
 | [Specialist Subagents](guides/agent-orchestration.md)                                     | One role and one bounded outcome per worker, in parallel       |
 | [Taishang](../agents/taishang/default.md)                                                 | Consultation on hard decisions before a third failed attempt   |
@@ -205,7 +190,7 @@ Everything in Panda Harness is designed to make this loop work:
 
 1. Describe what you want (high-level or detailed, your choice)
 2. Let the agent interview you if needed
-3. Confirm the plan (or just let Kua Fu handle it)
+3. Confirm the plan when the work needs one
 4. Walk away
 5. Come back to completed, verified work, or to one precise question only you can answer
 
@@ -232,4 +217,4 @@ That's the goal.
 
 - [Documentation index](README.md)
 - [Orchestration guide](guides/orchistration.md)
-- [Agent orchestration across modes](guides/agent-orchestration.md)
+- [Agent orchestration](guides/agent-orchestration.md)

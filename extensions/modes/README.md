@@ -1,27 +1,18 @@
 # modes
 
-Agent modes extension with three personas — switch behavior, prompt, and tool sets per mode.
+Agent modes extension — persona, prompt, and tool sets per mode.
 
 ## What It Does
 
-Three modes with distinct agent personas:
+Kua Fu is the only mode:
 
 | Mode | Alias | Description |
 |------|-------|-------------|
 | Kua Fu 夸父 | `build` | Default. Senior engineer who ships by orchestrating specialists. |
-| Fu Xi 伏羲 | `plan` | Planning and decomposition. Drafts plans with gap review. |
-| Hou Tu 后土 | `execute` | Focused execution worker. Runs plans step by step. |
 
-Saved modes that are unknown or malformed fall back to clean `kuafu`, discarding their model override and planning/review state. Valid saved state still restores when `--mode` is absent or explicitly `kuafu`; other CLI values retain their existing precedence.
+Saved modes that are unknown or malformed fall back to clean `kuafu`, discarding their model override and waiting state. Valid saved state still restores when `--mode` is absent or explicitly `kuafu`; other CLI values retain their existing precedence.
 
 Each mode reads its prompt from `modes/<mode>/default.md`. Global AGENTS.md rules stay active in all modes.
-
-### Plan flow (Fu Xi mode)
-
-1. Fu Xi drafts a plan with Di Renjie gap review
-2. `plan_approve` tool presents choices: Approve, High Accuracy Review (Yan Luo), Refine
-3. Approved plan prepares Hou Tu handoff via `/handoff:start-work` in terminal sessions; elsewhere the approval names the plan path for a new session
-
 
 ### Mode frontmatter
 
@@ -43,11 +34,10 @@ Configured model chains (or the active `/mode-model` override) use the shared
 
 ## Entry Points
 
-- `/mode [kuafu|fuxi|houtu|build|plan|execute]` or `--mode <name>` — switch mode; Tab / Ctrl+Shift+M cycle modes.
+- `/mode [kuafu|build]` or `--mode <name>` — switch mode; Tab / Ctrl+Shift+M cycle modes.
 - `/mode-model` — show, set (`<provider/modelId>`), or `--reset` the session-scoped model override.
-- `plan_approve` and `plan_scaffold` — Fu Xi planning tools.
 
-[src/commands.ts](src/commands.ts) registers the commands and [src/index.ts](src/index.ts) registers the planning tools and hooks. Mode changes that touch mode-owned skill resources reload the terminal; prompt args on those transitions do not auto-run, so resubmit after reload.
+[src/commands.ts](src/commands.ts) registers the commands and [src/index.ts](src/index.ts) registers the hooks. Mode changes that touch mode-owned skill resources reload the terminal; prompt args on those transitions do not auto-run, so resubmit after reload.
 
 ## Model Override
 

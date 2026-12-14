@@ -1,36 +1,24 @@
 import type { ExtensionAPI, ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
 import {
   getHandoffUsage,
-  getPreparedHandoffCommand,
   parseHandoffArgs,
   parseHandoffFileArgs,
-  registerDirectHandoffBridge,
   runHandoffCommand,
   runHandoffFileCommand,
-  runPreparedHandoffCommand,
 } from "./runtime.js";
 import { MODE_META, MODES } from "../modes/src/constants.js";
 import { registerTuiCommand } from "../lib/mode.js";
 
 export {
-  buildPlanExecutionGoal,
   getHandoffFileUsage,
   getHandoffUsage,
-  getPreparedHandoffCommand,
   parseHandoffArgs,
   parseHandoffFileArgs,
-  registerDirectHandoffBridge,
-  requestDirectHandoffBridge,
   runHandoffCommand,
   runHandoffFileCommand,
-  runPreparedHandoffCommand,
-  setPreparedHandoffArgsResolver,
-  type DirectHandoffBridgeReply,
-  type DirectHandoffBridgeRequest,
   type HandoffMode,
   type ParsedHandoffArgs,
   type ParsedHandoffFileArgs,
-  type PreparedHandoffArgsResolver,
 } from "./runtime.js";
 
 const HANDOFF_MODE_COMPLETIONS = MODES.map((mode) => ({
@@ -39,7 +27,6 @@ const HANDOFF_MODE_COMPLETIONS = MODES.map((mode) => ({
 }));
 
 export default function (pi: ExtensionAPI) {
-  const unsubscribeBridge = registerDirectHandoffBridge(pi);
 
   // Session-replacing commands are terminal-only: RPC clients such as T3 Code stay
   // bound to the original session file and cannot follow a replacement.
@@ -106,22 +93,5 @@ export default function (pi: ExtensionAPI) {
       const level = error === "Handoff cancelled." ? "info" : "error";
       ctx.ui.notify(error, level);
     },
-  });
-
-  registerTuiCommand(pi, "handoff:start-work", {
-    description: `After planning mode finishes planning, run this to hand off the plan to an execution agent in a new session (${getPreparedHandoffCommand()})`,
-    handler: async (_args: string, ctx: any) => {
-      const error = await runPreparedHandoffCommand(pi, ctx as ExtensionCommandContext);
-      if (!error) {
-        return;
-      }
-
-      const level = error === "Handoff cancelled." || error === "New session cancelled." ? "info" : "error";
-      ctx.ui.notify(error, level);
-    },
-  });
-
-  pi.on("session_shutdown", () => {
-    unsubscribeBridge();
   });
 }

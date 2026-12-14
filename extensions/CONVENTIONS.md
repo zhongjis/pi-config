@@ -63,7 +63,7 @@ awaitingUserAction: {
 
 Continuation contract:
 - Any existing Goal record owns continuation; Tasks never overrides Goal status or limits.
-- New generic waiting flows MUST use `awaitingUserAction`; `planReviewPending` serves only the plan-review flow.
+- New generic waiting flows MUST use `awaitingUserAction`.
 
 ## Event families
 
@@ -72,7 +72,6 @@ Continuation contract:
 | `user-prompted` | Blocking LLM-tool prompt started | `{ tool: string }` | Public shared semantic |
 | `subagents:*` | Subagent lifecycle + discovery broadcasts | Event-specific payloads; keep stable core fields like `id`, `type`, `description` where applicable | Public cross-extension |
 | `subagents:rpc:*` | Subagent ping / spawn / stop RPC | Request includes `requestId`; reply on `:reply:${requestId}` with success/error envelope | Public cross-extension |
-| `handoff:rpc:prepare` | Direct handoff bridge | Same scoped reply-channel RPC contract | Repo-internal unless explicitly reused |
 | `tasks:rpc:*` | Task-specific integration helpers | Same scoped reply-channel RPC contract | Internal |
 | `ulw:activated` | Accepted kuafu ULW input | `{ sessionId: string }`; emitted during input, before all `before_agent_start` hooks; Goal owns access/bootstrap, no Goal mutation | Session-scoped notification |
 | `fast:policy-changed` | Refresh Fast UI after a mode default changes | `{ sessionId: string }`; notification only, never policy transport | Session-scoped; requests read branch-local `fast-policy` entries |

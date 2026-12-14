@@ -84,17 +84,17 @@ describe("guard capability registration", () => {
 
 describe("guard scope providers", () => {
 	it.each([
-		["mode first", ["modes:fuxi", "subagents:guarded"]],
-		["subagent first", ["subagents:guarded", "modes:fuxi"]],
+		["mode first", ["modes:fixture", "subagents:guarded"]],
+		["subagent first", ["subagents:guarded", "modes:fixture"]],
 	] as const)("returns sorted active scopes when providers guard: %s", async (_name, ids) => {
 		const bus = eventBus();
 		const providerRuntime = runtime(bus);
 		const evaluatorRuntime = runtime(bus);
 		const providers = {
-			"modes:fuxi": vi.fn<GuardScopeProvider>(() => ({
+			"modes:fixture": vi.fn<GuardScopeProvider>(() => ({
 				decision: "guard",
 				profile: "bash-read-only-v1",
-				reason: " Fuxi plan mode\nrequires read-only Bash. ",
+				reason: " Fixture mode\nrequires read-only Bash. ",
 			})),
 			"subagents:guarded": vi.fn<GuardScopeProvider>(() => ({
 				decision: "guard",
@@ -108,17 +108,17 @@ describe("guard scope providers", () => {
 		expect(await evaluateGuardScope(evaluatorRuntime, event, ctx)).toEqual({
 			decision: "guard",
 			activeScopes: [
-				{ id: "modes:fuxi", profile: "bash-read-only-v1", reason: "Fuxi plan mode requires read-only Bash." },
+				{ id: "modes:fixture", profile: "bash-read-only-v1", reason: "Fixture mode requires read-only Bash." },
 				{ id: "subagents:guarded", profile: "bash-read-only-v1", reason: "Guarded subagent reason." },
 			],
 		});
-		expect(providers["modes:fuxi"]).toHaveBeenCalledOnce();
+		expect(providers["modes:fixture"]).toHaveBeenCalledOnce();
 		expect(providers["subagents:guarded"]).toHaveBeenCalledOnce();
 	});
 
 	it("bypasses when every provider abstains", async () => {
 		const pi = runtime();
-		registerGuardScopeProvider(pi, "modes:fuxi", () => "abstain");
+		registerGuardScopeProvider(pi, "modes:fixture", () => "abstain");
 		registerGuardScopeProvider(pi, "subagents:guarded", async (): Promise<"abstain"> => "abstain");
 
 		expect(await evaluateGuardScope(pi, event, ctx)).toEqual({ decision: "abstain" });
@@ -129,9 +129,9 @@ describe("guard scope providers", () => {
 		const replaced = vi.fn<GuardScopeProvider>(() => ({ decision: "guard", profile: "bash-read-only-v1", reason: "stale" }));
 		const replacement = vi.fn<GuardScopeProvider>(() => "abstain");
 		const other = vi.fn<GuardScopeProvider>(() => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
-		registerGuardScopeProvider(runtime(bus), "modes:fuxi", replaced);
+		registerGuardScopeProvider(runtime(bus), "modes:fixture", replaced);
 		registerGuardScopeProvider(runtime(bus), "subagents:guarded", other);
-		registerGuardScopeProvider(runtime(bus), "modes:fuxi", replacement);
+		registerGuardScopeProvider(runtime(bus), "modes:fixture", replacement);
 
 		expect(await evaluateGuardScope(runtime(bus), event, ctx)).toEqual({
 			decision: "guard",
@@ -146,7 +146,7 @@ describe("guard scope providers", () => {
 		const bus = eventBus();
 		const shutdownHandlers: ShutdownHandler[] = [];
 		const pi = runtime(bus, shutdownHandlers);
-		registerGuardScopeProvider(pi, "modes:fuxi", () => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
+		registerGuardScopeProvider(pi, "modes:fixture", () => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
 
 		expect((await evaluateGuardScope(runtime(bus), event, ctx)).decision).toBe("guard");
 		expect(shutdownHandlers).toHaveLength(1);
@@ -159,8 +159,8 @@ describe("guard scope providers", () => {
 		const oldShutdownHandlers: ShutdownHandler[] = [];
 		const replacementShutdownHandlers: ShutdownHandler[] = [];
 		const replacement = vi.fn<GuardScopeProvider>(() => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
-		registerGuardScopeProvider(runtime(bus, oldShutdownHandlers), "modes:fuxi", () => "abstain");
-		registerGuardScopeProvider(runtime(bus, replacementShutdownHandlers), "modes:fuxi", replacement);
+		registerGuardScopeProvider(runtime(bus, oldShutdownHandlers), "modes:fixture", () => "abstain");
+		registerGuardScopeProvider(runtime(bus, replacementShutdownHandlers), "modes:fixture", replacement);
 
 		expect(oldShutdownHandlers).toHaveLength(1);
 		await oldShutdownHandlers[0]();
@@ -209,7 +209,7 @@ describe("guard scope providers", () => {
 	it("isolates providers across separate buses", async () => {
 		const guardedBus = eventBus();
 		const separateBus = eventBus();
-		registerGuardScopeProvider(runtime(guardedBus), "modes:fuxi", () => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
+		registerGuardScopeProvider(runtime(guardedBus), "modes:fixture", () => ({ decision: "guard", profile: "bash-read-only-v1", reason: "active" }));
 
 		expect((await evaluateGuardScope(runtime(guardedBus), event, ctx)).decision).toBe("guard");
 		expect(await evaluateGuardScope(runtime(separateBus), event, ctx)).toEqual({ decision: "abstain" });

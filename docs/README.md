@@ -69,8 +69,8 @@ Vendored packages record upstream `repository` metadata in their `package.json`;
 
 ## Guides
 
-- [orchistration.md](guides/orchistration.md) — choosing and running the Kua Fu or Fu Xi → Hou Tu orchestration workflow
-- [agent-orchestration.md](guides/agent-orchestration.md) — role and delegation map across modes
+- [orchistration.md](guides/orchistration.md) — running Kua Fu's build and deep-plan workflows
+- [agent-orchestration.md](guides/agent-orchestration.md) — role and delegation map
 - [agent-frontmatter.md](guides/agent-frontmatter.md) — authoring agent and mode frontmatter
 - [tool-output-tui-rendering.md](guides/tool-output-tui-rendering.md) — Panda Harness standard for Pi tool and notification presentation
 - [testing/README.md](guides/testing/README.md) — testing overview, with [unit](guides/testing/unit-test.md) and [integration](guides/testing/integration-test.md) conventions

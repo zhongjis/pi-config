@@ -18,7 +18,7 @@ RFC 2119 applies to MUST, REQUIRED, SHOULD, RECOMMENDED, MAY, OPTIONAL. NEVER an
 - Prompt text MUST be a named prompt section set in `before_agent_start` on every prompt it applies; omit it to remove. [prompt-sections.test.ts](../test/prompt-sections.test.ts) enforces snake_case keys and no returned `systemPrompt`, except [herdr-btw](herdr-btw/README.md) exact parent-prompt replay. The [subagents](subagents/AGENTS.md) runner sets `event.systemPromptOptions.customPrompt` in each child session's own `before_agent_start` to refresh the child's model-family prompt variant every run.
 - [Fast](fast/README.md) owns interactive command/status telemetry; [lib](lib/README.md#fast-request-helpers), [modes](modes/AGENTS.md), and [subagents](subagents/AGENTS.md) own recipes and policy contracts.
 - Explicit `/fast` is session-wide: the latest user `fast-policy` entry, including off, survives history navigation, compaction, reload, and reopening the same session. Unsupported models leave it saved but inactive; mode/model/fallback defaults MUST NOT override it. New sessions use configured defaults.
-- Mode state (`agent-mode`) is session-wide: every reader (Modes, ULW, Tasks, Subagents delegation policy) selects the latest entry from `getEntries()`, never `getBranch()`, through [lib/mode-state-entry.ts](lib/mode-state-entry.ts) and keeps its own validation and fallback. Tasks provenance alone skips entries without a nonblank mode.
+- Mode state (`agent-mode`) is session-wide: every reader (Modes, ULW, Subagents delegation policy) selects the latest entry from `getEntries()`, never `getBranch()`, through [lib/mode-state-entry.ts](lib/mode-state-entry.ts) and keeps its own validation and fallback.
 - [ICM native storage](icm/daemon.ts) MUST select daemon transport only when its local descriptor and CLI config resolve to the same canonical database; daemon write failures MUST NOT retry or replay through CLI. Hooks, queue extraction, and capture cadence stay owned by [icm/index.ts](icm/index.ts).
 - Vendored changes MUST preserve provenance and LICENSE; local deltas belong with the owning extension's documentation.
 - Extension docs MUST follow the [README standard](../docs/specs/extensions.md): current state only, linking to registration code instead of copying inventories. `## Local Tweaks` sections list current upstream divergences, not change history.
@@ -45,8 +45,8 @@ RFC 2119 applies to MUST, REQUIRED, SHOULD, RECOMMENDED, MAY, OPTIONAL. NEVER an
 - [goal](goal/AGENTS.md) — goal continuation and accounting.
 - [lsp](lsp/AGENTS.md) — language-server configuration and leases.
 - [codegraph](codegraph/AGENTS.md) — indexed-code subprocess tools.
-- [modes](modes/AGENTS.md) — mode runtime and planning approval.
-- [handoff](handoff/AGENTS.md) — context transfer and bridge teardown.
+- [modes](modes/AGENTS.md) — mode runtime, prompt assembly, and model overrides.
+- [handoff](handoff/AGENTS.md) — context transfer and handoff files.
 - [smart-tool-guards](smart-tool-guards/AGENTS.md) — guarded native bash authorization.
 - [session-local](session-local/AGENTS.md) — Agent-tree virtual storage.
 - [github-fs](github-fs/AGENTS.md) — read-only GitHub views and account-scoped caching.

@@ -1,6 +1,5 @@
 import { join, resolve } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import { findLatestModeStateEntry } from "../../../lib/mode-state-entry.js";
 import { pandaWarn } from "../../../lib/warn.js";
 import { AutoClearManager } from "../auto-clear.js";
 import { AUTO_CLEAR_DELAY, REMINDER_INTERVAL } from "../constants.js";
@@ -20,75 +19,6 @@ export function textResult(msg: string) {
 }
 
 export const TASK_TOOL_NAMES = new Set(["Task"]);
-
-export type SessionStateContext = {
-  sessionManager: {
-    getEntries(): Array<{ type?: string; customType?: string; data?: { mode?: unknown } }>;
-    getSessionId(): string;
-  };
-};
-
-const PI_WORKFLOW_PHASE_KEY = "_piWorkflowPhase";
-const PI_ORIGIN_MODE_KEY = "_piOriginMode";
-const PI_ORIGIN_SESSION_ID_KEY = "_piOriginSessionId";
-export const RESERVED_PROVENANCE_KEYS = new Set([
-  PI_WORKFLOW_PHASE_KEY,
-  PI_ORIGIN_MODE_KEY,
-  PI_ORIGIN_SESSION_ID_KEY,
-]);
-
-export function getCurrentMode(ctx?: SessionStateContext): string | undefined {
-  const entry = findLatestModeStateEntry(
-    ctx?.sessionManager.getEntries() ?? [],
-    (candidate) => typeof candidate.data?.mode === "string" && candidate.data.mode.trim(),
-  );
-  return entry?.data?.mode as string | undefined;
-}
-
-export function sanitizeUserMetadata(metadata?: Record<string, any>): { metadata?: Record<string, any>; ignoredKeys: string[] } {
-  if (!metadata) return { metadata: undefined, ignoredKeys: [] };
-
-  const cleanMetadata: Record<string, any> = {};
-  const ignoredKeys: string[] = [];
-
-  for (const [key, value] of Object.entries(metadata)) {
-    if (RESERVED_PROVENANCE_KEYS.has(key)) {
-      ignoredKeys.push(key);
-      continue;
-    }
-    cleanMetadata[key] = value;
-  }
-
-  return {
-    metadata: Object.keys(cleanMetadata).length > 0 ? cleanMetadata : undefined,
-    ignoredKeys,
-  };
-}
-
-export function buildTaskMetadata(
-  metadata: Record<string, any> | undefined,
-  ctx?: SessionStateContext,
-): { metadata?: Record<string, any>; ignoredKeys: string[] } {
-  const { metadata: cleanMetadata, ignoredKeys } = sanitizeUserMetadata(metadata);
-  const nextMetadata = cleanMetadata ? { ...cleanMetadata } : {};
-
-  if (ctx && getCurrentMode(ctx) === "fuxi") {
-    nextMetadata[PI_WORKFLOW_PHASE_KEY] = "planning";
-    nextMetadata[PI_ORIGIN_MODE_KEY] = "fuxi";
-    nextMetadata[PI_ORIGIN_SESSION_ID_KEY] = ctx.sessionManager.getSessionId();
-  }
-
-  return {
-    metadata: Object.keys(nextMetadata).length > 0 ? nextMetadata : undefined,
-    ignoredKeys,
-  };
-}
-
-export function isPlanningTaskMetadataForSession(metadata: Record<string, any>, sessionId: string): boolean {
-  return metadata?.[PI_WORKFLOW_PHASE_KEY] === "planning" &&
-    metadata?.[PI_ORIGIN_MODE_KEY] === "fuxi" &&
-    metadata?.[PI_ORIGIN_SESSION_ID_KEY] === sessionId;
-}
 
 export const SYSTEM_REMINDER = `<system-reminder>
 The task tool hasn't been used recently. If you're working on tasks that would benefit from tracking progress, consider using the Task tool (op:create to add tasks, op:update to set status to in_progress when starting and completed when done). Also consider cleaning up the task list if it has become stale. Only use it if relevant to the current work. This is just a gentle reminder - ignore if not applicable. Make sure that you NEVER mention this reminder to the user
