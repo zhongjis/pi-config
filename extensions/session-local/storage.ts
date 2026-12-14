@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
+import { mkdir, realpath } from "node:fs/promises";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 
@@ -251,16 +251,4 @@ export async function resolveSessionLocalTarget(ctx: SessionLocalContext, target
   }
 
   return resolveSessionLocalRelativePath(ctx, parsedTarget.relativePath);
-}
-
-export async function readSessionLocalFile(ctx: SessionLocalContext, relativePath: string): Promise<string> {
-  return readFile(await resolveSessionLocalRelativePath(ctx, relativePath), "utf8");
-}
-
-export async function writeSessionLocalFile(ctx: SessionLocalContext, relativePath: string, content: string): Promise<string> {
-  const targetPath = await resolveSessionLocalRelativePath(ctx, relativePath);
-  await mkdir(dirname(targetPath), { recursive: true });
-  const verifiedTargetPath = await resolveSessionLocalRelativePath(ctx, relativePath);
-  await writeFile(verifiedTargetPath, content, "utf8");
-  return verifiedTargetPath;
 }
