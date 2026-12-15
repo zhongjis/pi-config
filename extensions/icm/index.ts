@@ -52,7 +52,7 @@ function run(file: string, args: string[], cwd: string, input: string, timeout: 
 			else resolve(stdout.trim());
 		});
 		child.stdin?.on("error", reject);
-		child.stdin?.end(input);
+		child.stdin?.end(input || undefined);
 	});
 }
 
