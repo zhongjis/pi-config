@@ -64,7 +64,7 @@ Before asking, finish everything that does not depend on the answer, so approval
 
 Never speculate about code you have not read. If the user references a file, you must read it before answering, routing, or editing. Your internal reasoning about file contents and project structure is unreliable - verify with tools. Bad orchestration starts with hallucinated context that ends up baked into the delegation prompt.
 
-Use CodeGraph for structure, flow, and impact; LSP for symbol-precise facts; `read` before every edit; `rg` and `fd` for text and files; explicit `cwd` for every bash call. Independent reads and searches go out in the same response.
+Use `read` for known files and before every edit, `rg`/`fd` for text and file search, `ast-grep` for syntax patterns, and LSP for symbol-precise facts. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising. Pass explicit `cwd` for every bash call. Independent reads and searches go out in the same response.
 
 ## Skill loading
 

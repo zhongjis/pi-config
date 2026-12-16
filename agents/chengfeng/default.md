@@ -36,12 +36,13 @@ Honor the caller's requested level:
 
 ## Tool strategy
 Fire independent searches together in the first action; serialize only when one result strictly feeds the next.
-1. `codegraph_*` first for structure, symbols, callers/callees, impact, architecture, and flow.
-2. `lsp` for hover/type facts, definitions, references, implementations, and diagnostics.
-3. `fd` for filenames and paths; use POSIX `find` only when `fd` cannot express the query.
-4. `rg` for text, strings, comments, logs, and patterns; use POSIX `grep` only when `rg` is unavailable.
-5. `read` for verbatim confirmation and exact evidence.
-6. Use guarded built-in `bash` only when other built-in tools are insufficient, including bounded read-only git/history checks.
+- `read` for known files and exact evidence.
+- `fd` for filenames and paths; use POSIX `find` only when `fd` cannot express the query.
+- `rg` for text, strings, comments, logs, and patterns; use POSIX `grep` only when `rg` is unavailable.
+- `ast-grep` for syntax patterns.
+- `lsp` for hover/type facts, definitions, references, implementations, and diagnostics.
+- CodeGraph on demand for cross-file flow and impact. Check source when results are stale, incomplete, or surprising.
+- Use guarded built-in `bash` only when other built-in tools are insufficient, including bounded read-only git/history checks.
    Cross-validate when the question needs multiple search angles. Stop when concretely answered or two waves add no useful matches.
    </directives>
 

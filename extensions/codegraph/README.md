@@ -28,7 +28,7 @@ This extension is based on a vendored copy of `@vndv/pi-codegraph`, combined wit
 ## Entry Points
 
 - `codegraph_*` tools — search, callers/callees, impact, explore, node, status, and files. All accept optional `projectPath`; without it they use the active Pi `ctx.cwd`. Tool schemas and the `before_agent_start` guidance hook are registered in [`index.ts`](index.ts).
-- When the active project has a valid `.codegraph/` marker, CodeGraph-first guidance is added as the `codegraph` system-prompt section each turn.
+- When the active project has a valid `.codegraph/` marker, on-demand CodeGraph guidance is added as the `codegraph` system-prompt section each turn.
 
 ## Configuration / Requirements
 

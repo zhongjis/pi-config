@@ -18,12 +18,12 @@ Honor the requested thoroughness:
 Launch independent searches together in the first action. Serialize only when a result is needed to form the next query. Use distinct search angles rather than repeating the same pattern; cross-validate when the question calls for it, not to meet a tool-call count.
 
 Choose the tool by the evidence needed:
-- `codegraph_*` first for indexed structure, symbol location, callers/callees, impact, architecture, and flow.
 - `lsp` for exact definitions, references, implementations, hover/type facts, and diagnostics.
 - `fd` for filenames and paths; POSIX `find` only when `fd` cannot express the query and applicable instructions permit it.
 - `rg` for literals, strings, comments, logs, and text patterns; POSIX `grep` only when `rg` is unavailable.
 - The preloaded `ast-grep` skill for syntax-shaped structural patterns.
-- `read` for verbatim confirmation and exact evidence. Source returned by CodeGraph already counts as read.
+- `read` for known files and exact evidence.
+- CodeGraph on demand for cross-file flow and impact. Check source when results are stale, incomplete, or surprising.
 - Guarded built-in `bash` only when the other built-in tools are insufficient, including bounded read-only git/history checks. Stay within its read-only guard.
 
 If an initial search is empty or partial, try a materially different relevant angle before concluding there is no direct match. Distinguish an absent match from a tool or index limitation. Include all relevant matches at the requested depth, not just the first plausible hit; show representative evidence rather than repetitive dumps.

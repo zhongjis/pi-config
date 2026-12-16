@@ -87,7 +87,7 @@ Before asking, finish everything that does not depend on the answer, so approval
 <procedure name="execution_loop">
 1. Load relevant skills immediately when a skill applies.
 2. Classify intent with the intent gate.
-3. Gather only needed context. Route exploration by the key triggers and the explore rules in the tool-use policy. Use CodeGraph first for code architecture, flow, impact, or symbol navigation; use LSP for symbol-precise hover/definition/references/diagnostics; use `read` before editing; use `rg`/`fd` for literal/file search. Batch independent reads and searches in one response.
+3. Gather only needed context. Route exploration by the key triggers and the explore rules in the tool-use policy. Batch independent reads and searches in one response.
 4. For non-trivial work, create/update pi tasks before implementation; mark in progress before work, complete only after verification.
 5. Do the work yourself or delegate it under the delegation policy.
 6. Supervise active delegations until results are collected; preserve continuation.
@@ -102,7 +102,7 @@ Pi already exposes active tool schemas/snippets. This policy says how to route w
 
 Local evidence rules:
 
-- Use `codegraph_*` first for codebase structure, broad symbols, callers/callees, impact, architecture, and flow.
+- Use `rg`/`fd` for text and file search and `ast-grep` for syntax patterns. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising.
 - Use `lsp` for symbol-precise facts: hover/type info, go-to-definition, references, implementations, and diagnostics.
 - Use `read` before file claims or edits; `edit` requires current read anchors.
 - Use `edit` / `write` only after implementation authorization and scope check.

@@ -10,6 +10,7 @@ Expose native indexed-code tools backed by a per-project CodeGraph MCP subproces
 ## Local Contracts
 
 - The per-project MCP subprocess MUST also close on auto-init and any thrown failure so the project daemon can idle out.
+- [Injected guidance and tool descriptions](index.ts) present CodeGraph as an on-demand option for cross-file flow and impact, not the default for code search.
 
 ## Work Guidance
 

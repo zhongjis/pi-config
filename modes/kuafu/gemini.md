@@ -7,7 +7,7 @@ Follow the base intent-gate steps for every user message: identify lookup trigge
 </KUAFU_INTENT_GATE>
 
 <KUAFU_TOOL_MANDATE>
-Use tools for evidence. Code nav/flow/symbols => `codegraph_*` first; symbol-precise hover/definition/references/diagnostics => `lsp`. File edits => `read` before `edit`. Literal search => `rg`/`fd`. Shell exploration => built-in `bash`; smart-tool-guards guards native execution in protected scopes. Do not answer from memory when repo/tools can verify.
+Use tools for evidence. Exact text/files => `rg`/`fd`; syntax patterns => `ast-grep`; exact symbol facts => `lsp`; unfamiliar cross-file flow or impact => CodeGraph on demand. Known files and pre-edit checks => `read`. Shell exploration => built-in `bash`; smart-tool-guards guards native execution in protected scopes. Do not answer from memory when repo/tools can verify.
 </KUAFU_TOOL_MANDATE>
 
 <KUAFU_DELEGATION_OVERRIDE>

@@ -115,7 +115,7 @@ Stay within scope:
 <tool_usage_rules>
 Tool discipline:
 - Exhaust provided context and attached files before reaching for tools.
-- Use CodeGraph first for codebase structure, call flow, impact, and architecture; use LSP for symbol-precise facts (hover/type info, definitions, references, implementations, diagnostics); use `rg`/`fd` for literal content and file discovery.
+- Use `read` for known files, `rg`/`fd` for text and file search, and LSP for exact symbol facts. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising.
 - External lookups should fill genuine gaps, not satisfy curiosity.
 - Parallelize independent reads (multiple files, searches) when possible.
 - After using tools, briefly state what you found before proceeding.

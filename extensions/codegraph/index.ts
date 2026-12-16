@@ -76,7 +76,7 @@ const ToolDefinitions = [
   {
     name: "codegraph_explore",
     label: "CodeGraph Explore",
-    description: "Primary tool for understanding code. Returns full source for related symbols grouped by file; treat shown source as already read — do not re-open those files with Read.",
+    description: "Explore related indexed symbols, relationships, and source excerpts grouped by file.",
     parameters: Type.Object({
       query: Type.String({ description: "Specific symbols, files, or code terms to explore." }),
       maxFiles: Type.Optional(Type.Number({ default: 12 })),
@@ -86,7 +86,7 @@ const ToolDefinitions = [
   {
     name: "codegraph_node",
     label: "CodeGraph Node",
-    description: "Full detail for one known symbol plus its callers/callees trail. Use instead of Read when you have a symbol name.",
+    description: "Inspect an indexed symbol and its relationships. Set includeCode to include source.",
     parameters: Type.Object({
       symbol: Type.String(),
       includeCode: Type.Optional(Type.Boolean({ default: false })),
@@ -1139,11 +1139,11 @@ export default function codegraphExtension(pi: ExtensionAPI): void {
     if (!findCodeGraphRoot(ctx.cwd)) return;
 
     const guidance = [
-      "This project has a CodeGraph index. codegraph_* answers architecture, flow, where-is-symbol, impact, and codebase navigation questions.",
+      "This project has a CodeGraph marker. Use CodeGraph on demand to trace cross-file flow or impact.",
       "First non-status CodeGraph query may initialize a cold worktree automatically if needed.",
-      "Use codegraph_explore first for broad questions, codegraph_search for symbol-name lookup, codegraph_files for project structure, codegraph_node for a known symbol, and codegraph_callers/codegraph_impact for impact and flow analysis.",
+      "Use codegraph_explore for related symbols across files, codegraph_node for one known symbol, and codegraph_callers or codegraph_impact for relationships.",
       "If codegraph_search returns no exact result, try codegraph_explore or codegraph_files/codegraph_node; symbol search may miss literal constants or generated names that still exist in source text.",
-      "codegraph_explore and codegraph_node return full source; do not re-open those files.",
+      "Reuse source shown in the result. Check the current file when evidence is stale, incomplete, or surprising.",
       "Do not loop codegraph_node over many symbols — use codegraph_impact or codegraph_callers for breadth, and codegraph_explore to read several at once.",
     ].join("\n");
 
