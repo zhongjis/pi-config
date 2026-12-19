@@ -726,6 +726,47 @@ describe("mode runtime model fallback", () => {
 		expect(mock.pi.sendMessage).not.toHaveBeenCalled();
 	});
 
+	it("pins an explicit --model across sessions over saved overrides, mode models, and fallback", async () => {
+		const argv = process.argv;
+		process.argv = ["node", "pi", "--model", "cli"];
+		try {
+			const mock = createMockPi();
+			mock.pi.getThinkingLevel.mockReturnValue("high");
+			const state = new ModeStateManager(mock.pi as never);
+			state.cachedConfigs["kuafu:default"] = { body: "build", model: "openai-codex/gpt-5.4,anthropic/configured-fallback", toolRules: [] };
+			const cli = { provider: "anthropic", id: "cli-model", api: "anthropic-messages" };
+			const modeModel = { provider: "openai-codex", id: "gpt-5.4", api: "openai-codex-responses" };
+			const fallback = { provider: "anthropic", id: "configured-fallback", api: "anthropic-messages" };
+			const models = [cli, modeModel, fallback];
+			const ctx = (entries: unknown[] = []) => ({
+				...createSessionCtx(undefined, entries),
+				model: cli,
+				modelRegistry: {
+					getAll: () => models,
+					getAvailable: () => models,
+					find: (provider: string, id: string) => models.find((model) => model.provider === provider && model.id === id),
+					isUsingOAuth: () => true,
+				},
+			});
+			registerModeHooks(mock.pi as never, state);
+
+			const saved = { type: "custom", customType: "agent-mode", data: { mode: "kuafu", modelOverride: "openai-codex/gpt-5.4", thinkingOverride: "low" } };
+			await mock.fire("session_start", {}, ctx([saved]));
+			mock.pi.getThinkingLevel.mockReturnValue("off");
+			await mock.fire("session_start", {}, ctx());
+			await mock.fire("message_end", { message: { role: "assistant", stopReason: "error", status: 429 } }, ctx());
+			await mock.fire("agent_settled", {}, ctx());
+
+			expect(state.modelOverride).toBe("anthropic/cli-model");
+			expect(state.thinkingOverride).toBe("high");
+			expect(mock.pi.setModel).not.toHaveBeenCalled();
+			expect(mock.pi.setThinkingLevel).toHaveBeenCalledWith("high");
+			expect(mock.pi.sendMessage).not.toHaveBeenCalled();
+		} finally {
+			process.argv = argv;
+		}
+	});
+
 	it("rejects unsupported Fast before switching or persisting policy", async () => {
 		const mock = createMockPi();
 		const state = new ModeStateManager(mock.pi as never);

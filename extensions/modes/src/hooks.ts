@@ -56,6 +56,11 @@ function setupModeEditor(ctx: ExtensionContext, state: ModeStateManager): void {
 	});
 }
 
+// ponytail: Pi does not expose the CLI model choice to extensions, so argv is the only signal.
+function hasCliModelFlag(): boolean {
+	return process.argv.slice(2).some((arg) => arg === "--model" || arg.startsWith("--model="));
+}
+
 function resolveInitialMode(pi: ExtensionAPI, state: ModeStateManager, ctx: ExtensionContext): void {
 	const flagValue = pi.getFlag("mode");
 	if (typeof flagValue === "string" && flagValue && flagValue !== "kuafu") {
@@ -101,6 +106,7 @@ export function registerModeGuardScope(pi: ExtensionAPI, state: ModeStateManager
 
 export function registerModeHooks(pi: ExtensionAPI, state: ModeStateManager): void {
 	const hasToolCeiling = () => pi.getAllTools().some((tool) => tool.name === MODE_TOOL_CEILING_NAME);
+	let cliPin: { model: string; thinking: ReturnType<ExtensionAPI["getThinkingLevel"]> } | undefined;
 
 	pi.on("tool_call", async (event, ctx) => {
 		// Pi and owning extensions decide what is active (registration, defaultTools,
@@ -186,6 +192,14 @@ export function registerModeHooks(pi: ExtensionAPI, state: ModeStateManager): vo
 
 		setupModeEditor(ctx, state);
 		resolveInitialMode(pi, state, ctx);
+
+		// An explicit `--model` pins the session model and thinking level, beating mode
+		// models, saved overrides, and runtime fallback, for every session in this process.
+		if (ctx.model && hasCliModelFlag()) {
+			cliPin ??= { model: `${ctx.model.provider}/${ctx.model.id}`, thinking: pi.getThinkingLevel() };
+			state.modelOverride = cliPin.model;
+			state.thinkingOverride = cliPin.thinking;
+		}
 
 		if (!hasToolCeiling()) pi.registerTool(createToolCeilingTool(MODE_TOOL_CEILING_NAME, () => state.allowedToolNames()));
 		await state.applyMode(ctx);
