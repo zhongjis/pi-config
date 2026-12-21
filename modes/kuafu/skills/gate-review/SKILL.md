@@ -5,7 +5,7 @@ description: Finish-gate code review for Kua Fu. Runs the Spec reviewer (direnji
 
 # Gate review
 
-Two-axis review of a finished change, adapted from Matt Pocock's `code-review` skill:
+Two-axis review of a finished change:
 
 - **Spec**: does the change do what was agreed? Reviewer: `direnjie`.
 - **Standards**: does the change follow this repo's documented standards? Reviewer: `taishang`.
@@ -14,8 +14,8 @@ Each axis runs in its own agent so one axis cannot mask the other. A change can 
 
 ## When
 
-- Ultrawork: when the change alters behavior in 3+ source files (docs, tests, and config do not count), or is a refactor, migration, performance, or security change. Smaller changes, research, docs-only, and prototype work skip it.
-- Otherwise: when the user asks, or for refactors, migrations, and security changes.
+- Always: when the user asks, or for refactors, migrations, and security changes.
+- Ultrawork adds: behavior changes in 3+ source files (docs, tests, and config do not count) and performance changes.
 
 Manual QA comes first. If QA fails, fix it before review; reviewing code that does not work wastes the reviewers.
 
@@ -23,7 +23,7 @@ Before launching reviewers, establish passing evidence for applicable repository
 
 ## Steps
 
-1. **Pin the base**: the commit where the task started. The diff command is `git diff <base>`, which covers commits and uncommitted edits; run `git add -N` on new files first so they show up. Confirm the diff is non-empty.
+1. **Pin the scope**: the commit where the task started, the task's intended paths, and any known pre-existing or concurrent hunks. Reviewers inspect `git diff <base> -- <paths>` and read new untracked files directly; leave the index alone. Settle ambiguous ownership before assigning repairs. Confirm the diff is non-empty.
 2. **Spec**: the agreed task, its acceptance criteria, the ultrawork scenarios, and the user's decisions, quoted as given. Look up an issue only if the task names one.
 3. **Standards sources**: every file that documents how code is written here: the `AGENTS.md` chain for the changed paths, `CODING_STANDARDS.md` or `CONTRIBUTING.md` when present, and the skills whose rules apply (for example `programming`).
 4. **Launch both reviewers in one response**, in the background:
