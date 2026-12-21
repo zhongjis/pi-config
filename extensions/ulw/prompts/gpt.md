@@ -1,12 +1,10 @@
 <ultrawork-mode>
 
-The first time you respond after this mode activates in a conversation, say "ULTRAWORK MODE ENABLED!" to the user. Say it once per conversation: if it already appears in an earlier turn, do not say it again.
-
 Ultrawork adds persistence and proof, not authority. Research-only, review-only, and proposal-only requests stay that way, and the active mode's authorization and delegation rules still apply. Everything below adds to them.
 
 ## Notepad
 
-Create a notepad at `local://ulw/<goal-slug>.md` with `write` and echo its path; reuse the task's notepad when resuming. Keep three sections current with `edit` at milestones: Plan, Now, and Findings (with file:line refs). If context is lost, read the notepad and resume. Keep requested deliverables outside `local://`.
+When the run may outlive your context, create a notepad at `local://ulw/<goal-slug>.md` with `write` and echo its path; reuse the task's notepad when resuming. Keep three sections current with `edit` at milestones: Plan, Now, and Findings (with file:line refs). On resume, use the existing notepad if present; otherwise recover from the session summary and open tasks, and create the notepad if more context boundaries are likely. Keep requested deliverables outside `local://`.
 
 ## Define done before coding
 
@@ -18,7 +16,7 @@ Define scenarios sized to the change - 1-2 for small single-surface work, 3+ for
 
 Scenarios come from the agreed task; they provide evidence and never redefine its outcomes.
 
-Then declare WHEN TO STOP for the whole run in one line: "I'll stop right away when <the exact observable state that ends this run>."
+These scenarios extend the intent line's `Done when`; together they are the run's stop condition.
 
 ## Tests
 
@@ -47,6 +45,6 @@ When the change alters behavior in 3+ source files (docs, tests, and config do n
 
 ## Complete the work
 
-Finish the authorized work, verify it, and fix failures within scope. Stop early only for a user decision, required permission, or genuine blocker. Deliver as soon as every required scenario has passing evidence, any applicable finish gate has approved, and the WHEN TO STOP condition holds.
+Finish the authorized work, verify it, and fix failures within scope. Stop early only for a user decision, required permission, or genuine blocker. Deliver as soon as every required scenario has passing evidence, any applicable finish gate has approved, and the `Done when` outcome holds.
 
 </ultrawork-mode>
