@@ -8,6 +8,8 @@
 
 - AGENTS.md files are binding work contracts for their subtrees
 - Work products, source materials, instructions, records, assets, and durable docs must stay understandable from the nearest applicable AGENTS.md plus every parent AGENTS.md above it
+- Encode before documenting: turn a rule a check can enforce into a test, type or lint whose error names the fix, then delete the prose it replaces
+- AGENTS.md keeps only judgment calls, operational, security and policy guardrails, and pointers to owning files and checks
 
 ## Read Before Editing
 
@@ -25,7 +27,7 @@ Do not rely on memory. Re-read the applicable DOX chain in the current session b
 
 Every meaningful change requires a DOX pass before the task is done.
 
-Update the closest owning AGENTS.md when a change affects:
+Update the closest owning AGENTS.md when a change affects any of the following and no check enforces it:
 
 - purpose, scope, ownership, or responsibilities
 - durable structure, contracts, workflows, or operating rules
@@ -60,6 +62,7 @@ Default section order:
 
 - Keep docs concise, current, and operational
 - Document stable contracts, not diary entries
+- Do not restate code, types, scripts, tests, or files that another doc or skill owns
 - Put broad rules in parent docs and concrete details in child docs
 - Prefer direct bullets with explicit names
 - Do not duplicate rules across many files unless each scope needs a local version
