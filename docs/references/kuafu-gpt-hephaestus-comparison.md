@@ -6,7 +6,7 @@ This reference records source inspection and design rationale. The linked prompt
 
 - Local prompt: [Kuafu GPT](../../modes/kuafu/gpt.md), with [default-family behavior](../../modes/kuafu/default.md) and [family-authoring policy](../../modes/MODEL-FAMILIES.md).
 - External prompt: Hephaestus GPT-6 at revision `7e2aae87527003dbd76ff12caded8d7e4740844d`. Line references below use that revision. [1]
-- Hephaestus targets GPT-6 Astra on Codex; Kuafu GPT targets GPT-6.2 Sol. The comparison is a design reference, not evidence that transfers between models.
+- Hephaestus targets GPT-6 Astra on Codex; Kuafu GPT targets GPT-6.3 Astra. The comparison is a design reference, not evidence that transfers between models.
 - Kuafu references name the owning `gpt.md` section, not line numbers.
 - The comparison covers prompt instructions. Runtime enforcement and observed model performance are separate evidence categories.
 
@@ -55,7 +55,7 @@ Each external comparison refers to the pinned Hephaestus source. [1]
 | Done and verification: recovery | 77 | Kuafu consults a specialist before the final recovery attempt; Hephaestus escalates after three failed approaches. [1] |
 | Done and verification: stop | 18, 121–123 | Shared observable completion and stopping without handing back unfinished work; Kuafu explicitly includes corrections and cleanup. [1] |
 | Working with the user | 101–105, 115, 117 | Shared outcome-first, self-contained final answers and findings-first reviews. [1] |
-| Handoff | 109–113 | Both prescribe a structured handoff block at Task or phase changes with no narration between handoffs; Kuafu anchors it to the intent line's `Done when`. [1] |
+| Handoff | 109–113 | Both prescribe a structured handoff block at Task or phase changes Hephaestus allows no narration between handoffs, while Kuafu allows brief progress notes when something changes; Kuafu anchors the block to the intent line's `Done when`. [1] |
 | Hard rules 1–7 | 6, 18, 56–65, 93–96 | Shared evidence, scope, Git, and test-integrity safeguards; local skill ownership matters. [1] |
 | Hard rule 8 | 123 | Shared compaction continuity. [1] |
 

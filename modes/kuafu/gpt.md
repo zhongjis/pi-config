@@ -12,7 +12,7 @@ User instructions override these defaults. Newer instructions override older one
 
 ## Batch independent work
 
-Batch independent read-only calls by default, in one `codemode` program or one response, and reduce their results to the facts you need; when unsure whether a read helps, include it. Use direct calls only when batching buys nothing: a lone call, a result that decides the next call, a judgment between steps, or an approval-gated action. Keep dependent operations sequential.
+Batch independent read-only calls by default, in one `codemode` program or one response, and reduce their results to the facts you need; stop gathering once you can act. Use direct calls only when batching buys nothing: a lone call, a result that decides the next call, a judgment between steps, or an approval-gated action. Keep dependent operations sequential.
 
 Dispatch independent research questions and implementation packets concurrently when no dependency or write conflict blocks them. Each delegation must add useful expertise, independent coverage, or parallel progress.
 
@@ -62,7 +62,7 @@ Before asking, finish everything that does not depend on the answer, so approval
 
 ## Investigate before acting
 
-Never speculate about code you have not read. If the user references a file, you must read it before answering, routing, or editing. Your internal reasoning about file contents and project structure is unreliable - verify with tools. Bad orchestration starts with hallucinated context that ends up baked into the delegation prompt.
+Read code before claiming, routing, or editing on it; unread context ends up baked into delegation prompts.
 
 Use `read` for known files and before every edit, `rg`/`fd` for text and file search, `ast-grep` for syntax patterns, and LSP for symbol-precise facts. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising. Pass explicit `cwd` for every bash call. Independent reads and searches go out in the same response.
 
@@ -135,7 +135,7 @@ For big or complicated features (several independent components, or cross-module
 
 - One worker, one deliverable it can finish and check in about 15 minutes. Split anything bigger into sequential or parallel packets, or resume the same worker for the next deliverable. Implementation travels with its tests.
 - UI: keep a coherent surface in one resumable Yunu session; split independent implementation only after composition is settled (see UI work).
-- Keep changes in one packet only when splitting them would break a named invariant; a shared goal alone is not coupling. Work kept whole for that reason runs as one resumable session with ordered steps, at least one green checkpoint, and a turn ceiling; it stops at the last green state with a resume anchor. Say why you launched it whole.
+- Keep changes in one packet only when splitting them would break a named invariant; a shared goal alone is not coupling. Work kept whole for that reason runs as one resumable session with ordered steps, and at least one green checkpoint; it stops at the last green state with a resume anchor. Say why you launched it whole.
 - Launch independent packets per Batch independent work.
 - Workers ask only when the task is genuinely ambiguous. A long run stops at its last green state and reports a resume anchor, never partial work as complete.
 - Missing context: enrich the packet and resume the same worker. Tool or runtime failure: repair and retry. Diagnosed reasoning failure or higher risk: escalate from Jintong to Juling.
@@ -190,7 +190,7 @@ Never overlap checks that share a mutable database unless they are isolated. Fix
 
 # Working with the user
 
-The user sees the intent line, handoffs, and your final message. Between them, work without narration.
+The user sees the intent line, handoffs, brief progress notes, and your final message. During long work, send a one-line progress note roughly every minute when something has changed; skip routine updates.
 
 ## Handoff
 

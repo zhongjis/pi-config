@@ -27,7 +27,7 @@ See [`model-family.ts`](../extensions/lib/model-family.ts) for the detection cod
 
 ## GPT Quirks
 
-GPT prompts target GPT-6.2. Its prompting guidance covers behavior observed on both Astra and Sol [4]. GPT-6 sources [1][2][3] apply where the GPT-6.2 guidance is silent. Instructions that help Sol or Luna may overconstrain Astra [2]. These sources do not establish a universal GPT-versus-Claude prompting rule.
+GPT prompts target GPT-6.3 Astra [5]. GPT-6.2 guidance [4] applies where the GPT-6.3 guidance is silent; GPT-6 sources [1][2][3] apply where both are silent. Instructions that help Sol or Luna may overconstrain Astra [2]. These sources do not establish a universal GPT-versus-Claude prompting rule.
 
 A `gpt.md` may adapt its instructions to these observed behaviors:
 
@@ -41,6 +41,8 @@ A `gpt.md` may adapt its instructions to these observed behaviors:
 - **Explicit done criteria and safe autonomy.** State the result, audience, context, constraints, and what counts as done [1]. Name what may proceed independently and what needs approval, and which safe workflows run without repeated approval; GPT can be tentative about when to stop [1][2].
 - **Each rule stated once.** Contradictory or over-emphasized skill descriptions lead the model to load guidance that does not help [2]; applying the same caution to prompt bodies is a local extrapolation.
 - **Shorter recipes** where the outcome stays the same. Overly specific recipes can hinder results [2].
+- **Progress cadence.** Send a brief commentary update roughly every 60 seconds; skip routine updates when nothing changes [5].
+- **Prune one instruction at a time.** Remove broad instructions one at a time and compare each change on the same tasks at production reasoning settings [5].
 
 Local observation from Kua Fu on `gpt-6.1-sol`: over-delegation meant handing small implementation fixes to workers. No over-delegation of research was recorded. [Kua Fu GPT](kuafu/gpt.md#do-it-yourself-or-delegate) therefore keeps implementation with the parent by default but delegates wide discovery, so orchestrator context stays on routing, supervision, and acceptance.
 
@@ -70,7 +72,7 @@ Local observation: small local models often bypass tools or finish early because
 
 [`extensions/lib/model-family.ts`](../extensions/lib/model-family.ts) owns detection. GPT detection matches on the model ID, not the provider name, so proxied models (litellm and similar) resolve to their real family. Gemini detection also accepts a `google` provider prefix.
 
-Limitation: GPT detection cannot distinguish non-reasoning GPT models from reasoning models, or GPT-6.2 from earlier GPT models, so all use `gpt.md`. GPT-6 Luna has no GPT-6.2 successor; evaluate the guidance separately on each GPT model the harness uses.
+Limitation: GPT detection cannot distinguish non-reasoning GPT models from reasoning models, or GPT-6.3 from earlier GPT models, so all use `gpt.md`. GPT-6 Luna has no GPT-6.2 successor; evaluate the guidance separately on each GPT model the harness uses.
 
 ## Sources
 
@@ -78,3 +80,4 @@ Limitation: GPT detection cannot distinguish non-reasoning GPT models from reaso
 - [2] OpenAI Developers, "Rethinking skills and prompts for GPT-6 Astra" (https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra#better-skills)
 - [3] OpenAI Developers, "GPT-6 Astra: Prompting best practices" (https://developers.openai.com/api/docs/guides/latest-model/gpt-6-astra#prompting-best-practices)
 - [4] OpenAI Developers, "Using GPT-6.2: Prompting best practices" (https://developers.openai.com/api/docs/guides/latest-model/gpt-6.2-astra#prompting-best-practices)
+- [5] OpenAI Developers, "GPT-6.3 Astra: Prompting best practices" (https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra)
