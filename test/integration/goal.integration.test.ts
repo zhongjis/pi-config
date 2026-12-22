@@ -63,17 +63,9 @@ describe("Goal in native Pi", () => {
 		let waiting = new Promise<void>((resolve) => {
 			entered = resolve;
 		});
-		let activateULW = false;
 		test = await createTestSession({
 			extensions: [GOAL_EXTENSION],
-			extensionFactories: [
-				waitTool(() => entered()),
-				(pi: ExtensionAPI) => {
-					pi.on("input", (_event, ctx) => {
-						if (activateULW) pi.events.emit("ulw:activated", { sessionId: ctx.sessionManager.getSessionId() });
-					});
-				},
-			],
+			extensionFactories: [waitTool(() => entered())],
 			mockUI: { select: () => (choice === "dismiss" ? undefined : choice) },
 		});
 		const session: AgentSession = test.session;
@@ -93,7 +85,6 @@ describe("Goal in native Pi", () => {
 		if (choice === "no-ui") await session.bindExtensions({});
 		const starts = test.events.all.filter((event) => event.type === "agent_start").length;
 		const amendment = "  Add </amendment> & keep original scope  ";
-		activateULW = choice === "Continue existing goal";
 		await test.run(
 			when(
 				amendment,
@@ -128,10 +119,6 @@ describe("Goal in native Pi", () => {
 			(entry) => entry.type === "custom_message" && entry.customType === "pi-goal-continuation",
 		);
 		expect(contexts).toHaveLength(choice === "Continue existing goal" ? 1 : 0);
-		if (activateULW)
-			expect(
-				entries.filter((entry) => entry.type === "custom_message" && entry.customType === "pi-goal-bootstrap"),
-			).toHaveLength(1);
 		if (choice === "Continue existing goal")
 			expect(contexts[0]).toMatchObject({ details: { goalId: paused?.id, amendmentVersion: 1 } });
 		const decisions = entries.filter(

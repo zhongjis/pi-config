@@ -25,7 +25,7 @@ Maintain thread-scoped goals, autonomous continuation, and usage accounting.
 - Compact rendering MUST preserve model-visible result content.
 - Fresh `/goal <objective>` identities MUST confirm with `Goal started` and the objective only, omitting duplicate status and zero usage. Inspection, completion, and same-identity objective-setting/resume MUST retain full usage and any existing budget; objective syntax does not set budgets.
 
-- Goal owns the one-shot hidden ULW bootstrap: inspect first, use only the agreed task, end the objective at the first handoff point, preserve research/proposal scope, NEVER replace/resume unfinished Goals or infer budgets. Completed work requires a new task or explicit redo. Bootstrap context MUST expire after its run and NEVER replay from restored history.
+- Goal is opt-in: only explicit `/goal` activates fresh Goal tools. Legacy `pi-goal-bootstrap` messages in restored history MUST NEVER reach the model.
 - Goal always owns activation of its own tools per [Goal access](src/goal/access.ts), loaded under modes or standalone. Modes only gate permission over the activated set; they NEVER activate or deactivate Goal tools.
 
 ## Work Guidance

@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { AgentToolResult, CustomMessage, ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
@@ -15,7 +15,9 @@ import { COMPLETABLE_GOAL_STATUS_VALUES, isRecord } from "./goal/types.js";
 import { updateGoalUi } from "./goal/ui.js";
 
 import { GOAL_ACCESS_ENTRY, GOAL_TOOL_NAMES, goalToolAccess } from "./goal/access.js";
-import { GOAL_BOOTSTRAP_MESSAGE_TYPE, GOAL_BOOTSTRAP_PROMPT } from "./goal/bootstrap.js";
+
+// Legacy hidden bootstrap entries in restored sessions must never reach the model.
+const LEGACY_BOOTSTRAP_MESSAGE_TYPE = "pi-goal-bootstrap";
 
 const GOAL_USAGE = "Usage: /goal <objective>";
 const GOAL_EMPTY_HINT = "No goal is currently set.";
@@ -49,14 +51,7 @@ type TransientContinuationAnchor = {
 
 export default function (pi: ExtensionAPI): void {
 	let activeCtx: ExtensionContext | undefined;
-	let pendingBootstrap: string | undefined;
-	let bootstrapId: string | undefined;
 	let transientContinuation: TransientContinuationAnchor | undefined;
-	const unsubscribeActivation = pi.events.on("ulw:activated", (event: unknown) => {
-		if (!activeCtx || !isRecord(event) || typeof event.sessionId !== "string" || event.sessionId !== activeCtx.sessionManager.getSessionId()) return;
-		pi.appendEntry(GOAL_ACCESS_ENTRY, { sessionId: event.sessionId });
-		pendingBootstrap = event.sessionId;
-	});
 
 	async function refreshToolAccess(ctx: ExtensionContext): Promise<void> {
 		const allowed = await goalToolAccess(ctx);
@@ -68,21 +63,12 @@ export default function (pi: ExtensionAPI): void {
 	}
 
 	pi.on("before_agent_start", async (_event, ctx) => {
-		const pending = pendingBootstrap;
-		pendingBootstrap = undefined;
-		bootstrapId = undefined;
 		transientContinuation = undefined;
 		await refreshToolAccess(ctx);
-		if (pending !== undefined && pending === ctx.sessionManager.getSessionId()) {
-			bootstrapId = randomUUID();
-			return { message: { customType: GOAL_BOOTSTRAP_MESSAGE_TYPE, content: GOAL_BOOTSTRAP_PROMPT, display: false, details: { bootstrapId } } };
-		}
 	});
 	pi.on("session_before_switch", () => {
 		admission.invalidate();
 		resumedInput = undefined;
-		pendingBootstrap = undefined;
-		bootstrapId = undefined;
 		transientContinuation = undefined;
 	});
 
@@ -433,8 +419,6 @@ export default function (pi: ExtensionAPI): void {
 		activeCtx = ctx;
 		waitingBgTasks.clear();
 		terminalBgTasks.clear();
-		pendingBootstrap = undefined;
-		bootstrapId = undefined;
 		transientContinuation = undefined;
 		await refreshToolAccess(ctx);
 		admission.invalidate();
@@ -509,7 +493,6 @@ export default function (pi: ExtensionAPI): void {
 	});
 
 	pi.on("agent_end", async (event, ctx) => {
-		bootstrapId = undefined;
 		if (
 			run &&
 			(run.signal?.aborted ||
@@ -547,9 +530,7 @@ export default function (pi: ExtensionAPI): void {
 	pi.on("context", async (event, ctx) => {
 		const goal = await readGoal(goalStoreRef(ctx));
 		const messages = event.messages.filter((message) => {
-			if (message.role === "custom" && message.customType === GOAL_BOOTSTRAP_MESSAGE_TYPE) {
-				return bootstrapId !== undefined && isRecord(message.details) && message.details.bootstrapId === bootstrapId;
-			}
+			if (message.role === "custom" && message.customType === LEGACY_BOOTSTRAP_MESSAGE_TYPE) return false;
 			if (
 				message.role !== "custom" ||
 				(message.customType !== GOAL_CONTINUATION_MESSAGE_TYPE && message.customType !== GOAL_BUDGET_LIMIT_MESSAGE_TYPE)
@@ -633,10 +614,7 @@ export default function (pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_shutdown", async (_event, ctx) => {
-		unsubscribeActivation();
 		activeCtx = undefined;
-		pendingBootstrap = undefined;
-		bootstrapId = undefined;
 		transientContinuation = undefined;
 		admission.invalidate();
 		removeAbortListener?.();

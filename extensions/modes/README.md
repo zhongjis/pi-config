@@ -25,7 +25,7 @@ Mode prompts live in `modes/<mode>/default.md` and use the shared agent frontmat
 
 A `{{agentRoster}}` in the family-resolved body expands each run to the mode-permitted agent roster from the [subagents bridge](../subagents/README.md#persistent-settings), which then omits its delegation hint and the `subagent` tool's type list for that run; without the bridge it renders empty ([src/agent-roster.ts](src/agent-roster.ts)). Other `{{...}}` text stays verbatim.
 
-[Goal access](../goal/src/goal/access.ts) decides which Goal tools Goal itself activates; modes only gate permission over that set, never activation. Fresh Goal declarations require ULW or explicit `/goal`; restored unfinished Goals keep permitted management tools.
+[Goal access](../goal/src/goal/access.ts) decides which Goal tools Goal itself activates; modes only gate permission over that set, never activation. Fresh Goal declarations require explicit `/goal`; restored unfinished Goals keep permitted management tools.
 
 Obsolete tool fields are rejected with rewrite hints; see the [frontmatter guide](../../docs/guides/agent-frontmatter.md#invalid--obsolete-fields).
 

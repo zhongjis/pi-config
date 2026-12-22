@@ -140,7 +140,6 @@ export default function ulwExtension(pi: ExtensionAPI): void {
 
     // Set flag for before_agent_start to inject the prompt
     pendingUltrawork = ctx.sessionManager.getSessionId();
-    pi.events.emit("ulw:activated", { sessionId: pendingUltrawork });
 
     if (keywordOnly) {
       // Keyword only, no task

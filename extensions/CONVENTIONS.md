@@ -73,7 +73,6 @@ Continuation contract:
 | `subagents:*` | Subagent lifecycle + discovery broadcasts | Event-specific payloads; keep stable core fields like `id`, `type`, `description` where applicable | Public cross-extension |
 | `subagents:rpc:*` | Subagent ping / spawn / stop RPC | Request includes `requestId`; reply on `:reply:${requestId}` with success/error envelope | Public cross-extension |
 | `tasks:rpc:*` | Task-specific integration helpers | Same scoped reply-channel RPC contract | Internal |
-| `ulw:activated` | Accepted kuafu ULW input | `{ sessionId: string }`; emitted during input, before all `before_agent_start` hooks; Goal owns access/bootstrap, no Goal mutation | Session-scoped notification |
 | `fast:policy-changed` | Refresh Fast UI after a mode default changes | `{ sessionId: string }`; notification only, never policy transport | Session-scoped; requests read branch-local `fast-policy` entries |
 
 ## Pane host

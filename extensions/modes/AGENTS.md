@@ -22,7 +22,7 @@ Construct mode-specific runtime behavior.
 - The selected effective model candidate defaults Fast on only with terminal `:fast`; otherwise off. Validate explicit on before applying/committing mode changes; unsupported capability MUST NOT select a fallback.
 - Persist defaults/user overrides as `fast-policy` entries. Shared resolution gives the latest session-wide user setting precedence over current-branch mode defaults. Mode transitions (even same-model), model override/reset, and runtime fallback update defaults only; they MUST NOT override explicit `/fast`, including off. Emit `fast:policy-changed` only for session-scoped UI refresh; requests read durable policy.
 
-- Modes MUST consume [Goal-owned access](../goal/src/goal/access.ts) before each first model request and intersect it with mode policy for permission only. ULW/manual activation NEVER widens allowlists; restored unfinished Goal management does not require ULW. Goal owns activation of its own tools per Goal access; modes only gate permission.
+- Modes MUST consume [Goal-owned access](../goal/src/goal/access.ts) before each first model request and intersect it with mode policy for permission only. `/goal` activation NEVER widens allowlists; restored unfinished Goal management does not require `/goal`. Goal owns activation of its own tools per Goal access; modes only gate permission.
 
 ## Work Guidance
 

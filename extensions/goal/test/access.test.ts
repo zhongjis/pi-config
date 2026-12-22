@@ -45,28 +45,14 @@ describe("Goal-owned tool access", () => {
 		await writeFile(goalFilePath(ref), "invalid");
 		await expect(goalToolAccess(ctx as never)).rejects.toThrow(SyntaxError);
 	});
-	it("consumes repeated activation once and clears pending on session switching", async () => {
+	it("never replays legacy bootstrap messages", async () => {
 		const ctx = await context();
 		const mock = createMockPi();
-		goalExtension({ ...mock.pi, appendEntry(customType: string, data: unknown) {
-			ctx.entries.push({ type: "custom", customType, data });
-		} } as never);
+		goalExtension(mock.pi as never);
 		await mock.fireLifecycle("session_start", {}, ctx);
-		const signal = { sessionId: ctx.sessionManager.getSessionId() };
-		mock.pi.events.emit("ulw:activated", { sessionId: "other" });
-		expect(ctx.entries).toHaveLength(0);
-		mock.pi.events.emit("ulw:activated", signal);
-		mock.pi.events.emit("ulw:activated", signal);
-		const fireBeforeStart = mock.lifecycleHandlers.get("before_agent_start")![0];
-		const bootstrap = await fireBeforeStart({}, ctx) as { message: { customType: string; details: unknown } };
-		expect(bootstrap).toMatchObject({ message: { customType: "pi-goal-bootstrap", display: false } });
-		const messages = [{ role: "custom", ...bootstrap.message }];
+		const user = { role: "user", content: "task" };
+		const messages = [{ role: "custom", customType: "pi-goal-bootstrap", content: "legacy", display: false }, user];
 		const contextHook = mock.lifecycleHandlers.get("context")![0];
-		expect(await contextHook({ messages }, ctx)).toEqual({ messages });
-		expect(await fireBeforeStart({}, ctx)).toBeUndefined();
-		expect(await contextHook({ messages }, ctx)).toEqual({ messages: [] });
-		mock.pi.events.emit("ulw:activated", signal);
-		await mock.fireLifecycle("session_before_switch", {}, await context());
-		expect(await fireBeforeStart({}, ctx)).toBeUndefined();
+		expect(await contextHook({ messages }, ctx)).toEqual({ messages: [user] });
 	});
 });

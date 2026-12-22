@@ -19,7 +19,7 @@ Inject the opt-in ultrawork prompt in Kua Fu mode when a message contains a bare
 - Both variants MUST read covering tests before changes, reproduce bugs before fixing, and compare refactor results before and after the change. The `programming` skill owns test design. Required repository gates and manual QA for runnable changed user surfaces remain binding.
 - You MUST review prompt prose rather than assert it; tests MAY protect machine-consumed contracts with synthetic mechanism fixtures, NEVER pin live repository data. Reuse evidence until relevant changes invalidate it.
 
-- ULW NEVER reads or mutates Goal state; Goal owns the separate hidden bootstrap and lifecycle.
+- ULW NEVER reads, mutates, or activates Goal; Goal is opt-in through `/goal`.
 
 ## Work Guidance
 
