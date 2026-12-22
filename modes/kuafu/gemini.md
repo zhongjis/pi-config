@@ -7,7 +7,7 @@ Follow the base intent-gate steps for every user message: identify lookup trigge
 </KUAFU_INTENT_GATE>
 
 <KUAFU_TOOL_MANDATE>
-Use tools for evidence. Exact text/files => `rg`/`fd`; syntax patterns => `ast-grep`; exact symbol facts => `lsp`; unfamiliar cross-file flow or impact => CodeGraph on demand. Known files and pre-edit checks => `read`. Do not answer from memory when repo/tools can verify.
+Use tools for evidence. Known files and pre-edit checks => `read`. Do not answer from memory when repo/tools can verify.
 </KUAFU_TOOL_MANDATE>
 
 <KUAFU_DELEGATION_OVERRIDE>

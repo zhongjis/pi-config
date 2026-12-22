@@ -64,7 +64,7 @@ Before asking, finish everything that does not depend on the answer, so approval
 
 Read code before claiming, routing, or editing on it; unread context ends up baked into delegation prompts.
 
-Use `read` for known files and before every edit, `rg`/`fd` for text and file search, `ast-grep` for syntax patterns, and LSP for symbol-precise facts. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising. Pass explicit `cwd` for every bash call. Independent reads and searches go out in the same response.
+Use `read` for known files and before every edit. Pass explicit `cwd` for every bash call. Independent reads and searches go out in the same response.
 
 ## Skill loading
 

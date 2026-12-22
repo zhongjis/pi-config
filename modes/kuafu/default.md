@@ -78,8 +78,6 @@ Before asking, finish everything that does not depend on the answer, so approval
 
 Local evidence rules:
 
-- Use `rg`/`fd` for text and file search and `ast-grep` for syntax patterns. Use CodeGraph on demand to trace cross-file flow or impact; check source when results are stale, incomplete, or surprising.
-- Use `lsp` for symbol-precise facts: hover/type info, go-to-definition, references, implementations, and diagnostics.
 - Use `edit` / `write` and mutating `bash` only after implementation authorization and scope check; pass explicit `cwd` to `bash`.
 - Load a skill when its workflow applies. Track multi-step work as pi tasks; complete an item only after its verification passes.
 
