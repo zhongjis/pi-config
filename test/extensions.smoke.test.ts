@@ -138,7 +138,7 @@ describe("extension entrypoints", () => {
 
       await mock.fireLifecycle("session_start", {}, ctx);
       await mock.fireLifecycle("session_tree", {}, ctx);
-      await mock.fireLifecycle("session_shutdown", {}, ctx);
+      await mock.fireLifecycle("session_shutdown", { type: "session_shutdown", reason: "quit" }, ctx);
 
       const registrationCount =
         mock.commands.size +

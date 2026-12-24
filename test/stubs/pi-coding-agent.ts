@@ -45,6 +45,13 @@ export class SessionManager {}
 export class SettingsManager {}
 
 export const VERSION = "0.0.0-test";
+export const CONFIG_DIR_NAME = ".pi";
+export const DEFAULT_MAX_BYTES = 50 * 1024;
+export function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes}B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
+}
 
 export const DEFAULT_COMPACTION_SETTINGS = {
   enabled: true,

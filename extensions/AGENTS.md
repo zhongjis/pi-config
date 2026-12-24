@@ -42,6 +42,7 @@ RFC 2119 applies to MUST, REQUIRED, SHOULD, RECOMMENDED, MAY, OPTIONAL. NEVER an
 - [lib](lib/AGENTS.md) — shared utilities and RPC primitives.
 - [subagents](subagents/AGENTS.md) — isolated agent lifecycle and supervision.
 - [tasks](tasks/AGENTS.md) — persistent task state and dependency management.
+- [background-tasks](background-tasks/AGENTS.md) — durable shell jobs and foreground/background tool selection.
 - [goal](goal/AGENTS.md) — goal continuation and accounting.
 - [lsp](lsp/AGENTS.md) — language-server configuration and leases.
 - [codegraph](codegraph/AGENTS.md) — indexed-code subprocess tools.
